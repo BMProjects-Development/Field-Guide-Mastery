@@ -22,10 +22,10 @@ class CoinMatchesTest {
         assertEquals(guest,active.winner());
         assertNull(games.accept(guest,m.id(),2,false));
         assertNull(games.cancel(host,m.id())); assertNull(games.cancel(guest,m.id()));
-        assertTrue(games.landed(36).isEmpty());
-        assertEquals(java.util.List.of(active),games.landed(37));
-        assertTrue(games.landed(37).isEmpty()); assertNull(games.current(host)); assertNull(games.current(guest));
-        assertNotNull(games.invite(host,guest,"plant",true,38));
+        assertTrue(games.landed(CoinMatches.FLIGHT_TICKS).isEmpty());
+        assertEquals(java.util.List.of(active),games.landed(CoinMatches.FLIGHT_TICKS+1));
+        assertTrue(games.landed(CoinMatches.FLIGHT_TICKS+1).isEmpty()); assertNull(games.current(host)); assertNull(games.current(guest));
+        assertNotNull(games.invite(host,guest,"plant",true,CoinMatches.FLIGHT_TICKS+2));
     }
     @Test void staleInvitationsCannotBeAcceptedOrCancelNewGames() {
         var games=new CoinMatches(); var old=games.invite(host,guest,"zombie",true,0);

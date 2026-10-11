@@ -96,7 +96,7 @@ public final class CoinServer {
             ServerPlayer p=server.getPlayerList().getPlayer(id); if(p==null) continue;
             var s=scores.get(id);
             send(p,new CoinState(CoinState.Phase.RESULT,false,m.id(),m.other(id),id.equals(m.host())?d.guest():d.host(),
-                    d.medal(),d.host(),m.choice(id),m.resultHeads(),s.wins(),s.losses(),saved?"":"mastery.coin.save_retry",List.of(),leaders()));
+                    d.medal(),d.host(),m.choice(id),m.resultHeads(),s.wins(),s.losses(),saved?"":"mastery.coin.save_retry",0,List.of(),leaders()));
             message(p,Component.translatable(m.winner().equals(id)?"mastery.coin.won_chat":"mastery.coin.lost_chat",
                     Component.translatable(m.resultHeads()?"mastery.coin.heads":"mastery.coin.tails"),s.wins(),s.losses()),d.medal().tier());
         }
@@ -114,7 +114,8 @@ public final class CoinServer {
                         scores.get(other.getUUID()).wins(),scores.get(other.getUUID()).losses())).toList():List.of();
         send(p,new CoinState(phase,open,m==null?CoinAction.NONE:m.id(),m==null?CoinAction.NONE:m.other(p.getUUID()),
                 d==null?"":m.host().equals(p.getUUID())?d.guest():d.host(),d==null?null:d.medal(),d==null?"":d.host(),
-                m!=null&&m.choice(p.getUUID()),false,s.wins(),s.losses(),notice,players,leaders()));
+                m!=null&&m.choice(p.getUUID()),m!=null&&m.started()&&m.resultHeads(),s.wins(),s.losses(),notice,
+                m!=null&&m.started()?(int)Math.max(0,m.lands()-tick):0,players,leaders()));
     }
     private static List<CoinState.Player> leaders() {
         return scores.scores().entrySet().stream().sorted(Comparator.<Map.Entry<UUID,CoinScoreStore.Score>>comparingLong(e->e.getValue().wins()).reversed()

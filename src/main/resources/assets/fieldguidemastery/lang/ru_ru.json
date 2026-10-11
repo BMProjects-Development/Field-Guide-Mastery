@@ -168,5 +168,7 @@
   "mastery.coin.heads_hint": "Сторона с портретом существа или растения.",
   "mastery.coin.tails_hint": "Сторона с именем владельца и уровнем медали.",
   "mastery.coin.invite_hint": "Выбери медаль, сторону и игрока. Сопернику достанется противоположная сторона.",
-  "mastery.coin.record": "Побед: %s · Поражений: %s"
+  "mastery.coin.record": "Побед: %s · Поражений: %s",
+  "mastery.coin.result": "Выпало: %s",
+  "mastery.coin.settling": "Медаль успокаивается…"
 }

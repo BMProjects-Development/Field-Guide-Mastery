@@ -168,5 +168,7 @@
   "mastery.coin.heads_hint": "The side with the creature or plant portrait.",
   "mastery.coin.tails_hint": "The side with the owner name and medal level.",
   "mastery.coin.invite_hint": "Choose a medal, a side and a player. Your opponent takes the opposite side.",
-  "mastery.coin.record": "Wins: %s · Losses: %s"
+  "mastery.coin.record": "Wins: %s · Losses: %s",
+  "mastery.coin.result": "Result: %s",
+  "mastery.coin.settling": "The medal is settling…"
 }

@@ -109,7 +109,8 @@ public final class CoinGameScreen extends Screen {
     }
     private void picker() {
         var search=addRenderableWidget(new EditBox(font,x+16,y+64,w-103,16,Component.translatable("mastery.search")));
-        search.setBordered(false); search.setTextColor(MasteryUi.INK); search.setHint(Component.translatable("mastery.search"));
+        search.setBordered(false); search.setTextColor(MasteryUi.INK); search.setTextShadow(false);
+        search.setHint(Component.translatable("mastery.search").withColor(MasteryUi.MUTED));
         search.setMaxLength(64); search.setValue(query);
         search.setResponder(value->{ query=value; medalPage=0; rebuildPicker(); });
         button(w-79,62,63,"mastery.coin.done",()->{ picking=false; rebuild(); });
@@ -147,21 +148,29 @@ public final class CoinGameScreen extends Screen {
         state=packet;
         if(packet.open()) network=true;
         if(!network || minecraft==null) return;
-        if((packet.phase()==CoinState.Phase.FLIPPING || packet.phase()==CoinState.Phase.RESULT) && !animated.equals(packet.match())) {
-            animated=packet.match(); networkLanded=false; networkFlight.start(); sound(true);
+        boolean newToss=(packet.phase()==CoinState.Phase.FLIPPING || packet.phase()==CoinState.Phase.RESULT) && !animated.equals(packet.match());
+        if(newToss) {
+            animated=packet.match(); networkLanded=false; networkFlight.start();
+            if(packet.phase()==CoinState.Phase.FLIPPING) sound(true);
+            lastFrame=System.nanoTime();
         }
-        if(packet.phase()==CoinState.Phase.RESULT) networkFlight.result(packet.resultHeads());
+        if(packet.phase()==CoinState.Phase.FLIPPING || packet.phase()==CoinState.Phase.RESULT) networkFlight.result(packet.resultHeads());
+        if(newToss) {
+            networkFlight.advance(Math.max(0,CoinFlight.DURATION-packet.remainingTicks()/20d));
+            if(packet.phase()==CoinState.Phase.RESULT) networkFlight.takeImpact();
+        }
+        if(packet.phase()==CoinState.Phase.FLIPPING) networkFlight.catchUp(Math.max(0,CoinFlight.DURATION-packet.remainingTicks()/20d));
         if(packet.phase()!=CoinState.Phase.LOBBY) picking=false;
         rebuild();
     }
     private void sound(boolean launch) { minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.CHAIN_HIT,launch?1.35f:.75f,.22f)); }
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
-        long now=System.nanoTime(); double elapsed=Math.clamp((now-lastFrame)/1_000_000_000d,0,.25); lastFrame=now;
-        if(!network && session.advance(elapsed)) { sound(false); rebuild(); }
+        long now=System.nanoTime(); double elapsed=Math.max(0,(now-lastFrame)/1_000_000_000d); lastFrame=now;
+        if(!network && session.advance(elapsed)) rebuild();
         if(network) {
             networkFlight.advance(elapsed);
-            if(networkFlight.takeLanding()) { networkLanded=true; sound(false); rebuild(); }
+            if(networkFlight.takeLanding()) { networkLanded=true; rebuild(); }
         }
         g.fill(x,y,x+w,y+h,MasteryUi.EDGE); g.fill(x+1,y+1,x+w-1,y+h-1,MasteryUi.PAPER);
         g.drawString(font,title,x+(w-font.width(title))/2,y+11,MasteryUi.INK,false);
@@ -177,12 +186,12 @@ public final class CoinGameScreen extends Screen {
         String owner=network && state!=null && state.medal()!=null && state.phase()!=CoinState.Phase.LOBBY?state.ownerName():TrophyMedal.localOwnerName();
         CoinFlight flight=network?networkFlight:session.flight;
         g.fill(x+8,y+58,x+170,y+h-32,0xFF302D29);
-        float lift=flight.lift(); int inset=Math.round(lift*19);
-        for(int i=0;i<5;i++) g.fill(x+48+inset+i*2,y+177-i/2,x+130-inset-i*2,y+182+i/2,0x13000000);
-        if(coin!=null) TrophyCoin.draw(g,visuals,coin,owner,x+89,y+141-lift*39,76,flight.squash(),flight.heads());
+        if(flight.takeImpact()) sound(false);
+        if(coin!=null) TrophyCoin.draw(g,visuals,coin,owner,x+89,y+159,68,flight);
         else g.drawCenteredString(font,Component.translatable("mastery.coin.no_medals_short"),x+89,y+123,0xFFB5AB96);
-        g.drawCenteredString(font,Component.translatable(flight.active()?"mastery.coin.flying":flight.heads()?"mastery.coin.heads":"mastery.coin.tails"),x+89,y+66,0xFFF0E3C5);
-        if(coin!=null) g.drawCenteredString(font,font.plainSubstrByWidth(Component.translatable(coin.nameKey()).getString(),146),x+89,y+h-45,MasteryUi.tierColor(coin.tier()));
+        if(flight.thrown()) g.drawCenteredString(font,flight.active()?Component.translatable(flight.settling()?"mastery.coin.settling":"mastery.coin.flying"):
+                Component.translatable("mastery.coin.result",Component.translatable(flight.heads()?"mastery.coin.heads":"mastery.coin.tails")),x+89,y+66,0xFFF0E3C5);
+        if(coin!=null) g.drawCenteredString(font,font.plainSubstrByWidth(Component.translatable(coin.nameKey()).getString(),146),x+89,y+h-42,MasteryUi.tierColor(coin.tier()));
         int tx=x+182,tw=w-194;
         if(!network) {
             g.drawWordWrap(font,Component.translatable("mastery.coin.solo_help"),tx,y+64,tw,MasteryUi.INK);

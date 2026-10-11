@@ -1,46 +1,42 @@
 package org.bmp.fieldguidemastery.client;
 
-import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.renderer.RenderType;
 import org.bmp.fieldguidemastery.network.EntryView;
 
-/** A deliberately flat coin. The portrait and engraving flip together with the circular face. */
+/** The inspection medal in a small 3D stage with a floor and a height-dependent contact shadow. */
 public final class TrophyCoin {
     public static void draw(GuiGraphics g,TrophyVisuals visuals,EntryView entry,String owner,
-                            float cx,float cy,float size,float squash,boolean heads) {
-        int color=MasteryUi.tierColor(entry.tier());
-        g.pose().pushPose(); g.pose().translate(cx,cy,100); g.pose().scale(1,squash,1);
-        float r=size/2;
-        disc(g,r,0xFF392B22); disc(g,r-1,0xFF000000|shade(color,.56f));
-        disc(g,r-3,0xFF000000|color); disc(g,r-5,0xFF000000|shade(color,1.28f));
-        disc(g,r-6,0xFF000000|shade(color,.45f)); disc(g,r-9,0xFF000000|shade(color,.72f));
-        for(int i=0;i<24;i++) {
-            double a=i*Math.PI/12; int px=Math.round((float)Math.cos(a)*(r-4)),py=Math.round((float)Math.sin(a)*(r-4));
-            g.fill(px-1,py-1,px+1,py+1,0xFFD9CA9F);
-        }
-        var font=Minecraft.getInstance().font;
-        if(heads) {
-            visuals.head(g,entry,-(int)(size*.25f),-(int)(size*.29f),(int)(size*.5f));
-            g.drawCenteredString(font,MasteryScreen.roman(entry.tier()),0,(int)(r*.46f),0xFFF0E3C5);
-        } else {
-            g.pose().pushPose();
-            float s=Math.min(.8f,(size*.67f)/Math.max(1,font.width(owner))); g.pose().scale(s,s,1);
-            g.drawCenteredString(font,owner,0,-7,0xFFF0E3C5); g.pose().popPose();
-            g.pose().pushPose(); g.pose().scale(.7f,.7f,1);
-            g.drawCenteredString(font,Component.translatable("mastery.medal.rank",MasteryScreen.roman(entry.tier())),0,9,0xFFD9CA9F);
-            g.pose().popPose();
+                            float cx,float groundY,float size,CoinFlight flight) {
+        g.flush(); g.pose().pushPose();
+        g.pose().translate(cx,groundY,260); float scale=size/32;
+        g.pose().scale(scale,scale,scale); g.pose().mulPose(Axis.XP.rotationDegrees(CoinFlight.FLOOR_PITCH));
+        // A real depth-tested plane also hides the sculpture when it lands face down.
+        quad(g,0xFF302D28,-34,-22,-6,34,-22,-6,34,12,-6,-34,12,-6);
+        quad(g,0xFF4A443A,-34,-22,-4.5f,34,-22,-4.5f,34,12,-4.5f,-34,12,-4.5f);
+        quad(g,0xFF76674F,-34,-22,-4.45f,34,-22,-4.45f,34,-21.7f,-4.45f,-34,-21.7f,-4.45f);
+        quad(g,0xFF655A48,-34,12,-6,34,12,-6,34,12,-4.5f,-34,12,-4.5f);
+        float radius=14.9f*(1-flight.lift()*.4f), dx=flight.drift()/scale;
+        for(int layer=2;layer>=0;layer--) {
+            float r=radius+layer*1.2f, z=-4.2f+(2-layer)*.04f;
+            float shade=1-(.29f-layer*.08f)*(1-flight.lift()*.65f);
+            int color=0xFF000000 | Math.round(74*shade)<<16 | Math.round(68*shade)<<8 | Math.round(58*shade);
+            // Opaque preblended strips avoid coplanar alpha fans fighting for depth.
+            for(int row=-(int)Math.ceil(r);row<r;row++) {
+                float top=Math.max(-r,row),bottom=Math.min(r,row+1);
+                float half=(float)Math.sqrt(Math.max(0,r*r-Math.pow((top+bottom)/2,2)));
+                quad(g,color,dx-half,-1+top,z,dx+half,-1+top,z,dx+half,-1+bottom,z,dx-half,-1+bottom,z);
+            }
         }
         g.flush(); g.pose().popPose();
+        TrophyMedal.draw(g,visuals,entry,cx+flight.drift(),groundY-flight.lift()*45,size,
+                flight.yaw(),flight.pitch(),0,0,false,1,owner,1,flight.roll());
     }
-    private static void disc(GuiGraphics g,float r,int color) {
-        for(int y=-(int)r;y<r;y++) {
-            int half=(int)Math.sqrt(Math.max(0,r*r-(y+.5f)*(y+.5f)));
-            g.fill(-half,y,half,y+1,color);
-        }
-    }
-    private static int shade(int rgb,float amount) {
-        return Math.min(255,Math.round((rgb>>16&255)*amount))<<16 | Math.min(255,Math.round((rgb>>8&255)*amount))<<8 | Math.min(255,Math.round((rgb&255)*amount));
+    private static void quad(GuiGraphics g,int color,float... xyz) {
+        VertexConsumer buffer=g.bufferSource().getBuffer(RenderType.debugQuads());
+        for(int i=0;i<12;i+=3) buffer.addVertex(g.pose().last().pose(),xyz[i],xyz[i+1],xyz[i+2]).setColor(color);
     }
     private TrophyCoin() {}
 }

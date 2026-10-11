@@ -67,7 +67,8 @@ public final class MasteryScreen extends Screen {
             tx += widths[value.ordinal()] + 2;
         }
         search = new EditBox(font, x + w - 117, y + 35, 104, 12, Component.translatable("mastery.search"));
-        search.setBordered(false); search.setTextColor(MasteryUi.INK); search.setHint(Component.translatable("mastery.search"));
+        search.setBordered(false); search.setTextColor(MasteryUi.INK); search.setTextShadow(false);
+        search.setHint(Component.translatable("mastery.search").withColor(MasteryUi.MUTED));
         search.setMaxLength(64); search.setValue(query); search.setResponder(text -> { query = text; page = 0; refresh(); });
         addRenderableWidget(search);
         int categoryWidth = Math.min(146, w - 184);

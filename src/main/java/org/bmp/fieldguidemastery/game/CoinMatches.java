@@ -4,7 +4,7 @@ import java.util.*;
 
 /** Server-thread-only invitation lifecycle. Accepted tosses cannot be abandoned to avoid a loss. */
 public final class CoinMatches {
-    public static final int INVITE_TICKS = 600, FLIGHT_TICKS = 36;
+    public static final int INVITE_TICKS = 600, FLIGHT_TICKS = 48;
     public record Match(UUID id, UUID host, UUID guest, String medal, boolean hostHeads,
                         long expires, long lands, boolean resultHeads) {
         public boolean started() { return lands > 0; }

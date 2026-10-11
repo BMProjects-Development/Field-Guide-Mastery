@@ -23,6 +23,10 @@ public final class TrophyMedal {
     }
     public static void draw(GuiGraphics g, TrophyVisuals visuals, EntryView entry, float cx, float cy, float size,
                             float yaw, float pitch, float swingX, float swingY, boolean locked, float opacity, String ownerName, float headScale) {
+        draw(g,visuals,entry,cx,cy,size,yaw,pitch,swingX,swingY,locked,opacity,ownerName,headScale,0);
+    }
+    public static void draw(GuiGraphics g, TrophyVisuals visuals, EntryView entry, float cx, float cy, float size,
+                            float yaw, float pitch, float swingX, float swingY, boolean locked, float opacity, String ownerName, float headScale, float roll) {
         g.flush(); g.pose().pushPose();
         try {
             g.pose().translate(cx, cy, 260);
@@ -30,6 +34,7 @@ public final class TrophyMedal {
             g.pose().scale(scale, scale, scale);
             g.pose().mulPose(Axis.XP.rotationDegrees(pitch));
             g.pose().mulPose(Axis.YP.rotationDegrees(yaw));
+            g.pose().mulPose(Axis.ZP.rotationDegrees(roll));
             int tier = entry.tier();
             int metal = color(locked ? 0x99978E : TrophyTier.color(tier), opacity);
             int gold = locked ? metal : color(tier >= 7 ? 0xC9AB61 : TrophyTier.color(tier), opacity);

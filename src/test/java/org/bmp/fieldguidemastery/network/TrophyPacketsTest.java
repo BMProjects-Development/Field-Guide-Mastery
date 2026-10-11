@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TrophyPacketsTest {
     @Test void coinPacketsKeepMatchIdentitySidesAndWorldScores() {
         for(var phase:CoinState.Phase.values()) roundTrip(CoinState.CODEC,new CoinState(phase,false,UUID.randomUUID(),UUID.randomUUID(),"Соперник",
-                phase==CoinState.Phase.LOBBY?null:plant,"Владелец",true,false,Long.MAX_VALUE,123,"mastery.coin.expired",
+                phase==CoinState.Phase.LOBBY?null:plant,"Владелец",true,false,Long.MAX_VALUE,123,"mastery.coin.expired",phase==CoinState.Phase.FLIPPING?48:0,
                 List.of(new CoinState.Player(UUID.randomUUID(),"Игрок",42,5)),List.of()));
         for(var action:CoinAction.Action.values()) roundTrip(CoinAction.CODEC,new CoinAction(action,UUID.randomUUID(),mob.id(),true));
     }
