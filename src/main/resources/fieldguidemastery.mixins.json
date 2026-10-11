@@ -4,8 +4,15 @@
   "package": "org.bmp.fieldguidemastery.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "ScanUnlockMixin",
+    "GuideProgressMixin",
+    "LivingEntityMixin"
   ],
   "client": [
+    "client.RaytracerMixin",
+    "client.ScanManagerMixin",
+    "client.EntryScreenAccessor",
+    "client.BookScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

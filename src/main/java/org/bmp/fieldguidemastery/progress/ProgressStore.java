@@ -1,0 +1,55 @@
+package org.bmp.fieldguidemastery.progress;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.mojang.logging.LogUtils;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+
+public final class ProgressStore {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private final Path directory;
+    private final Map<UUID, PlayerProgress> loaded = new HashMap<>();
+    private final Set<UUID> dirty = new HashSet<>();
+    private final Set<UUID> readOnly = new HashSet<>();
+
+    public ProgressStore(Path directory) { this.directory = directory; }
+    public PlayerProgress get(UUID uuid) { return loaded.computeIfAbsent(uuid, this::load); }
+    public void changed(UUID uuid) { dirty.add(uuid); }
+    private PlayerProgress load(UUID uuid) {
+        Path path = directory.resolve(uuid + ".json");
+        if (!Files.exists(path)) return new PlayerProgress();
+        try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+            PlayerProgress data = GSON.fromJson(reader, PlayerProgress.class);
+            if (data == null || data.schemaVersion != 1 || data.entries == null)
+                throw new IOException("Unsupported or invalid mastery save");
+            for (var entry : data.entries.entrySet()) {
+                EntryProgress p = entry.getValue();
+                if (p == null || p.actions < 0 || p.researchedAt < 0 || p.variants == null)
+                    throw new IOException("Invalid entry " + entry.getKey());
+            }
+            return data;
+        } catch (Exception e) {
+            readOnly.add(uuid);
+            LogUtils.getLogger().error("Cannot load {}. Original file will not be overwritten.", path, e);
+            return new PlayerProgress();
+        }
+    }
+    public boolean writable(UUID uuid) { get(uuid); return !readOnly.contains(uuid); }
+    public void save(UUID uuid) {
+        if (!dirty.contains(uuid) || readOnly.contains(uuid)) return;
+        try {
+            Files.createDirectories(directory);
+            Path destination = directory.resolve(uuid + ".json");
+            Path temporary = directory.resolve(uuid + ".json.tmp");
+            Files.writeString(temporary, GSON.toJson(loaded.get(uuid)), StandardCharsets.UTF_8);
+            try { Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException e) { Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING); }
+            dirty.remove(uuid);
+        } catch (IOException e) { LogUtils.getLogger().error("Cannot save mastery for {}", uuid, e); }
+    }
+    public void saveAll() { for (UUID uuid : List.copyOf(dirty)) save(uuid); }
+    public void unload(UUID uuid) { save(uuid); if (!dirty.contains(uuid)) loaded.remove(uuid); }
+}

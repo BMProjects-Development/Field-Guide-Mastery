@@ -11,6 +11,8 @@ group = mod_group_id
 
 repositories {
     mavenLocal()
+    maven { url = 'https://api.modrinth.com/maven' }
+    mavenCentral()
     maven {
         name = 'Kotlin for Forge'
         url = 'https://thedarkcolour.github.io/KotlinForForge/'
@@ -104,6 +106,9 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
     implementation 'thedarkcolour:kotlinforforge-neoforge:5.3.0'
+    implementation 'maven.modrinth:field-guide:beSTDcZP'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     // Example mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
@@ -128,6 +133,18 @@ dependencies {
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.
+tasks.withType(Test).configureEach { useJUnitPlatform() }
+
+// Integration fixtures are opt-in and are never included in the distributed JAR.
+if (providers.gradleProperty('masteryGameTests').isPresent()) {
+    sourceSets.main.java.srcDir 'src/gametest/java'
+    sourceSets.main.resources.srcDir 'src/gametest/resources'
+}
+tasks.named('jar') {
+    exclude 'org/bmp/fieldguidemastery/gametest/**'
+    exclude 'data/fieldguidemastery/structure/empty.nbt'
+}
+
 // A missing property will result in an error. Properties are expanded using ${} Groovy notation.
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [minecraft_version      : minecraft_version,

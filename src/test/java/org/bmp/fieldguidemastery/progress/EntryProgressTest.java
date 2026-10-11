@@ -1,0 +1,42 @@
+package org.bmp.fieldguidemastery.progress;
+
+import org.junit.jupiter.api.Test;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.*;
+
+class EntryProgressTest {
+    private final int[] thresholds = {10,25,50,100,250,500};
+    @Test void practiceRequiresDiscoveryAndIncludesTheFirstThreeKills() {
+        EntryProgress p = new EntryProgress();
+        p.recordAction(); assertEquals(0, p.actions);
+        p.discovered = true;
+        for (int i = 0; i < 3; i++) p.recordAction();
+        assertTrue(p.ready(3)); assertEquals(0, p.tier(thresholds));
+        p.researchedAt = 1; assertEquals(1, p.tier(thresholds)); assertFalse(p.ready(3));
+        for (int i = 0; i < 7; i++) p.recordAction();
+        assertEquals(10, p.actions); assertEquals(2, p.tier(thresholds));
+    }
+    @Test void deferredResearchImmediatelyAwardsTheEarnedTier() {
+        EntryProgress p = new EntryProgress(); p.discovered = true; p.actions = 500;
+        assertEquals(0, p.tier(thresholds));
+        p.researchedAt = 1; assertEquals(7, p.tier(thresholds));
+    }
+    @Test void boundariesAndImportedResearchDoNotFabricateKills() {
+        EntryProgress p = new EntryProgress(); p.researchedAt = 1;
+        assertEquals(1, p.tier(thresholds)); assertEquals(0, p.actions);
+        for (int i = 0; i < thresholds.length; i++) {
+            p.actions = thresholds[i] - 1; assertEquals(i + 1, p.tier(thresholds));
+            p.actions++; assertEquals(i + 2, p.tier(thresholds));
+        }
+        p.actions = Long.MAX_VALUE; p.discovered = true; p.recordAction();
+        assertEquals(Long.MAX_VALUE, p.actions);
+    }
+    @Test void invalidRulesAreRejectedAndBonusesStayCapped() {
+        assertThrows(IllegalArgumentException.class, () -> EntryProgress.validateThresholds(List.of(10,10)));
+        assertThrows(IllegalArgumentException.class, () -> EntryProgress.validateThresholds(List.of(25,10)));
+        assertThrows(IllegalArgumentException.class, () -> EntryProgress.validateThresholds(List.of()));
+        assertEquals(0, EntryProgress.bonus(1,7,0.05));
+        assertEquals(0.05, EntryProgress.bonus(7,7,0.05), 0.00001);
+        assertEquals(0.05, EntryProgress.bonus(100,7,0.05), 0.00001);
+    }
+}

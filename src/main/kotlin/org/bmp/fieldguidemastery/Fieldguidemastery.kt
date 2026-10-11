@@ -1,67 +1,28 @@
 package org.bmp.fieldguidemastery
 
-import org.bmp.fieldguidemastery.block.ModBlocks
-import net.minecraft.client.Minecraft
-import net.neoforged.bus.api.SubscribeEvent
-import net.neoforged.fml.common.EventBusSubscriber
+import net.neoforged.fml.ModContainer
 import net.neoforged.fml.common.Mod
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent
-import net.neoforged.fml.event.lifecycle.FMLDedicatedServerSetupEvent
-import org.apache.logging.log4j.Level
-import org.apache.logging.log4j.LogManager
-import org.apache.logging.log4j.Logger
+import net.neoforged.fml.config.ModConfig
+import org.bmp.fieldguidemastery.config.MasteryConfig
+import org.bmp.fieldguidemastery.network.MasteryNetwork
+import org.bmp.fieldguidemastery.server.MasteryEvents
+import org.bmp.fieldguidemastery.server.MasteryServer
+import net.neoforged.fml.event.config.ModConfigEvent
+import org.bmp.fieldguidemastery.client.MasteryClientEvents
+import net.neoforged.neoforge.common.NeoForge
 import thedarkcolour.kotlinforforge.neoforge.forge.MOD_BUS
 import thedarkcolour.kotlinforforge.neoforge.forge.runForDist
 
-/**
- * Main mod class.
- *
- * An example for blocks is in the `blocks` package of this mod.
- */
 @Mod(Fieldguidemastery.ID)
-@EventBusSubscriber(bus = EventBusSubscriber.Bus.MOD)
-object Fieldguidemastery {
-    const val ID = "fieldguidemastery"
-
-    // the logger for our mod
-    val LOGGER: Logger = LogManager.getLogger(ID)
-
+class Fieldguidemastery(container: ModContainer) {
     init {
-        LOGGER.log(Level.INFO, "Hello world!")
-
-        // Register the KDeferredRegister to the mod-specific event bus
-        ModBlocks.REGISTRY.register(MOD_BUS)
-
-        val obj = runForDist(clientTarget = {
-            MOD_BUS.addListener(::onClientSetup)
-            Minecraft.getInstance()
-        }, serverTarget = {
-            MOD_BUS.addListener(::onServerSetup)
-            "test"
-        })
-
-        println(obj)
+        container.registerConfig(ModConfig.Type.SERVER, MasteryConfig.SPEC)
+        MOD_BUS.addListener(MasteryNetwork::register)
+        MOD_BUS.addListener { event: ModConfigEvent.Reloading ->
+            if (event.config.spec === MasteryConfig.SPEC) MasteryServer.reload()
+        }
+        NeoForge.EVENT_BUS.register(MasteryEvents::class.java)
+        runForDist(clientTarget = { MasteryClientEvents.register(MOD_BUS) }, serverTarget = {})
     }
-
-    /**
-     * This is used for initializing client specific
-     * things such as renderers and keymaps
-     * Fired on the mod specific event bus.
-     */
-    private fun onClientSetup(event: FMLClientSetupEvent) {
-        LOGGER.log(Level.INFO, "Initializing client...")
-    }
-
-    /**
-     * Fired on the global Forge bus.
-     */
-    private fun onServerSetup(event: FMLDedicatedServerSetupEvent) {
-        LOGGER.log(Level.INFO, "Server starting...")
-    }
-
-    @SubscribeEvent
-    fun onCommonSetup(event: FMLCommonSetupEvent) {
-        LOGGER.log(Level.INFO, "Hello! This is working!")
-    }
+    companion object { const val ID = "fieldguidemastery" }
 }

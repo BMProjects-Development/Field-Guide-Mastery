@@ -9,6 +9,11 @@ bin/
 *.class
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
+/repo/
+
+# Local integration scenarios and data-generator caches (keep unit tests in Git)
+/src/gametest/
+/src/generated/resources/.cache/
 
 # Local Minecraft instances, test worlds and diagnostics
 /run/
