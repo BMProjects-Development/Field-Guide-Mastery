@@ -29,7 +29,7 @@ public final class TrophyComparisonScreen extends Screen {
         super.renderBackground(g, mx, my, dt);
         MasteryUi.panel(g, x, y, w, h);
         MasteryUi.text(g, title, x + 12, y + 10, w - 48, MasteryUi.INK);
-        MasteryUi.text(g, Component.translatable(comparison.other().nameKey()), x + 12, y + 34, w - 24, MasteryUi.MUTED);
+        MasteryUi.text(g, comparison.other().displayName(), x + 12, y + 34, w - 24, MasteryUi.MUTED);
         g.fill(x + w / 2, y + 48, x + w / 2 + 1, y + h - 34, 0x558A785D);
         column(g, comparison.own(), Component.translatable("mastery.compare.you"), x + 9, w / 2 - 18);
         column(g, comparison.other(), Component.literal(comparison.ownerName()), x + w / 2 + 9, w / 2 - 18);
@@ -51,7 +51,7 @@ public final class TrophyComparisonScreen extends Screen {
         TrophyEmblem.draw(g, visuals, v, left + (cw - 30) / 2, y + 70, false);
         int color = MasteryUi.tierColor(v.tier());
         g.drawString(font, Component.translatable("mastery.tier", MasteryScreen.roman(v.tier())), left, y + 110, color, false);
-        MasteryUi.text(g, Component.translatable(v.plant() ? "mastery.total.plant" : "mastery.total.mob", v.actions()), left, y + 128, cw, MasteryUi.INK);
+        MasteryUi.text(g, Component.translatable(v.milestone() != null ? "mastery.medal.collected" : v.plant() ? "mastery.total.plant" : "mastery.total.mob", v.actions()), left, y + 128, cw, MasteryUi.INK);
         if (!v.plant()) {
             MasteryUi.paragraph(g, Component.translatable("mastery.bonuses", MasteryUi.percent(v.attackBonus()), MasteryUi.percent(v.defenceBonus())), left, y + 148, cw, 2, MasteryUi.ACCENT);
         }

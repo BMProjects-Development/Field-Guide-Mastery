@@ -6,7 +6,7 @@ import org.bmp.fieldguidemastery.client.MasteryClient;
 import org.bmp.fieldguidemastery.server.MasteryServer;
 public final class MasteryNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("6");
+        var registrar = event.registrar("7");
         registrar.playToClient(CoinState.TYPE,CoinState.CODEC,
                 (packet,context) -> org.bmp.fieldguidemastery.client.CoinClient.accept(packet));
         registrar.playToServer(CoinAction.TYPE,CoinAction.CODEC,(packet,context) -> {

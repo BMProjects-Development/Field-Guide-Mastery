@@ -4,6 +4,15 @@ import net.minecraft.network.FriendlyByteBuf;
 public record EntryView(String id, String target, String nameKey, boolean plant, long actions,
                         long researchedAt, int tier, int required, long nextThreshold,
                         double attackBonus, double defenceBonus, boolean discovered) {
+    public org.bmp.fieldguidemastery.progress.CollectionMilestones.Milestone milestone() {
+        return org.bmp.fieldguidemastery.progress.CollectionMilestones.parse(id);
+    }
+    public net.minecraft.network.chat.MutableComponent displayName() {
+        var goal = milestone();
+        return goal == null ? net.minecraft.network.chat.Component.translatable(nameKey)
+                : net.minecraft.network.chat.Component.translatable("mastery.medal.name", goal.count(),
+                        org.bmp.fieldguidemastery.progress.TrophyTier.label(goal.tier()));
+    }
     public EntryView(String id, String target, String nameKey, boolean plant, long actions,
                      long researchedAt, int tier, int required, long nextThreshold, double attackBonus, double defenceBonus) {
         this(id, target, nameKey, plant, actions, researchedAt, tier, required, nextThreshold, attackBonus, defenceBonus, true);

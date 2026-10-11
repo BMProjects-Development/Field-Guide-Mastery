@@ -36,10 +36,10 @@ public final class CoinGameScreen extends Screen {
     private List<EntryView> medals() {
         if(minecraft==null || minecraft.player==null) return List.of();
         return MasteryClient.entries(minecraft.player.getUUID()).values().stream().filter(e->e.researchedAt()>0 && e.tier()>0)
-                .sorted(Comparator.comparing(e->Component.translatable(e.nameKey()).getString())).toList();
+                .sorted(Comparator.comparing(e->e.displayName().getString())).toList();
     }
     private List<EntryView> filtered() {
-        return medals().stream().filter(e->Component.translatable(e.nameKey()).getString().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
+        return medals().stream().filter(e->e.displayName().getString().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))).toList();
     }
     private EntryView selected() { return medals().stream().filter(e->e.id().equals(session.medal)).findFirst().orElse(null); }
     private boolean busy() { return network?networkFlight.active() || state!=null && state.phase()!=CoinState.Phase.LOBBY && state.phase()!=CoinState.Phase.RESULT:session.flight.active(); }
@@ -142,7 +142,7 @@ public final class CoinGameScreen extends Screen {
     private class MedalChoice extends InkButton {
         private final EntryView entry;
         MedalChoice(int bx,int by,EntryView entry) {
-            super(bx,by,32,32,Component.translatable(entry.nameKey()),()->{ session.medal=entry.id(); picking=false; rebuild(); }); this.entry=entry;
+            super(bx,by,32,32,entry.displayName(),()->{ session.medal=entry.id(); picking=false; rebuild(); }); this.entry=entry;
         }
         @Override protected void renderWidget(GuiGraphics g,int mx,int my,float dt) {
             if(isHoveredOrFocused() || session.medal.equals(entry.id())) g.fill(getX(),getY(),getX()+32,getY()+32,0x2294652F);
@@ -184,7 +184,7 @@ public final class CoinGameScreen extends Screen {
             if(filtered().isEmpty()) g.drawCenteredString(font,Component.translatable("mastery.coin.no_medals"),x+w/2,y+126,MasteryUi.MUTED);
             super.render(g,mx,my,dt);
             for(var child:children()) if(child instanceof MedalChoice medal && medal.isMouseOver(mx,my))
-                g.renderTooltip(font,Component.translatable(medal.entry.nameKey()).withColor(MasteryUi.tierColor(medal.entry.tier())),mx,my);
+                g.renderTooltip(font,medal.entry.displayName().withColor(MasteryUi.tierColor(medal.entry.tier())),mx,my);
             return;
         }
         EntryView coin=network && state!=null && state.medal()!=null && state.phase()!=CoinState.Phase.LOBBY?state.medal():selected();
@@ -198,7 +198,7 @@ public final class CoinGameScreen extends Screen {
         g.disableScissor();
         if(flight.thrown()) g.drawCenteredString(font,flight.active()?Component.translatable(flight.settling()?"mastery.coin.settling":"mastery.coin.flying"):
                 Component.translatable("mastery.coin.result",Component.translatable(flight.heads()?"mastery.coin.heads":"mastery.coin.tails")),x+coinX,y+66,0xFFF0E3C5);
-        if(coin!=null) g.drawCenteredString(font,font.plainSubstrByWidth(Component.translatable(coin.nameKey()).getString(),rightX-28),x+coinX,y+h-42,MasteryUi.tierColor(coin.tier()));
+        if(coin!=null) g.drawCenteredString(font,font.plainSubstrByWidth(coin.displayName().getString(),rightX-28),x+coinX,y+h-42,MasteryUi.tierColor(coin.tier()));
         int tx=x+rightX,tw=rightW;
         if(!network) {
             g.drawWordWrap(font,Component.translatable("mastery.coin.solo_help"),tx,y+64,tw,MasteryUi.INK);

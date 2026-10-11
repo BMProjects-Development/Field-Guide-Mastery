@@ -53,7 +53,7 @@ public final class TrophyCelebration {
             g.pose().pushPose(); g.pose().translate(0,0,450);
             var font = Minecraft.getInstance().font;
             Component heading=Component.translatable(first ? "mastery.award.first" : "mastery.award.upgrade");
-            Component name=Component.translatable(active.nameKey()).append(" · ").append(MasteryScreen.roman(active.tier()));
+            Component name=active.milestone() == null ? active.displayName().append(" · ").append(MasteryScreen.roman(active.tier())) : active.displayName();
             g.drawCenteredString(font,heading,cx,cy+47,(int)(fade*255)<<24 | 0xF0E3C5);
             g.drawCenteredString(font,name,cx,cy+60,(int)(fade*255)<<24 | color & 0xFFFFFF);
             g.pose().popPose();

@@ -70,7 +70,7 @@ public final class TrophyLevelsScreen extends Screen {
     @Override public void render(GuiGraphics g, int mx, int my, float dt) {
         super.renderBackground(g, mx, my, dt);
         MasteryUi.panel(g, x, y, w, h);
-        MasteryUi.text(g, Component.translatable(entry.nameKey()), x + 12, y + 10, w - 48, MasteryUi.INK);
+        MasteryUi.text(g, entry.displayName(), x + 12, y + 10, w - 48, MasteryUi.INK);
         if (rules() != null) {
             EntryView v = preview(selected); boolean locked = selected > entry.tier();
             int color = locked ? MasteryUi.MUTED : MasteryUi.tierColor(selected);

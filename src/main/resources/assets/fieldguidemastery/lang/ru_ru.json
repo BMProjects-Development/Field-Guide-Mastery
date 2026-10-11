@@ -180,5 +180,19 @@
   "mastery.coin.invite_hint": "Выбери медаль, сторону и игрока. Сопернику достанется противоположная сторона.",
   "mastery.coin.record": "Побед: %s · Поражений: %s",
   "mastery.coin.result": "Выпало: %s",
-  "mastery.coin.settling": "Медаль успокаивается…"
+  "mastery.coin.settling": "Медаль успокаивается…",
+  "mastery.category.medals": "Медали коллекционера",
+  "mastery.stats.medals": "Медали",
+  "mastery.medal.short": "%1$s трофеев · %2$s",
+  "mastery.medal.goals": "Цели коллекции",
+  "mastery.medal.name": "%1$s трофеев · Уровень %2$s",
+  "mastery.medal.requirement": "Собери %1$s разных трофеев уровня %2$s или выше.",
+  "mastery.medal.collected": "Трофеев собрано: %s",
+  "mastery.medal.progress": "Трофеи: %1$s / %2$s",
+  "mastery.medal.earned": "Медаль получена",
+  "mastery.medal.locked": "Цель коллекции",
+  "mastery.medal.category_hint": "Разные трофеи · Нужный уровень или выше",
+  "mastery.medal.automatic": "Награды выдаются автоматически. Цели зависят от сборки.",
+  "mastery.advancement.root": "Field Guide Mastery",
+  "mastery.advancement.description": "Собирай трофеи и получай медали коллекционера."
 }

@@ -34,6 +34,7 @@ public final class TrophyVisuals {
     }
     /** Resolve the actual mob voice (including overrides) without spawning or hurting anything. */
     public net.minecraft.sounds.SoundEvent sound(EntryView view) {
+        if (view.milestone() != null) return net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME;
         Object core = EntryResolver.resolveRegistryObject(ResourceLocation.parse(view.target()));
         if (core instanceof Block block) return block.defaultBlockState().getSoundType().getHitSound();
         if (!(core instanceof EntityType<?> type) || !(entity(view,type) instanceof LivingEntity living))
@@ -47,6 +48,9 @@ public final class TrophyVisuals {
         return hurt == null ? net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME : hurt;
     }
     public void full(GuiGraphics g, EntryView v, int cx, int cy, int size) {
+        if (v.milestone() != null) {
+            TrophyEmblem.drawLocked(g, this, v, cx - 15, cy - 15, false); return;
+        }
         Object core = EntryResolver.resolveRegistryObject(ResourceLocation.parse(v.target()));
         if (core instanceof EntityType<?> type) {
             Entity entity = entity(v, type);
@@ -69,6 +73,11 @@ public final class TrophyVisuals {
     @SuppressWarnings({"rawtypes", "unchecked"})
     private void renderHead(GuiGraphics g, EntryView v, int x, int y, int size, int tint,
                             boolean sculpture, float swingX, float swingY) {
+        if (v.milestone() != null) {
+            if (sculpture) TrophyMedal.cup(g, tint);
+            else g.blit(net.minecraft.resources.ResourceLocation.parse("fieldguidemastery:textures/gui/icons/trophy.png"), x, y, size, size, 0, 0, 16, 16, 16, 16);
+            return;
+        }
         Object core = EntryResolver.resolveRegistryObject(ResourceLocation.parse(v.target()));
         if (core instanceof Block block && block.asItem() != net.minecraft.world.item.Items.AIR) {
             g.pose().pushPose();

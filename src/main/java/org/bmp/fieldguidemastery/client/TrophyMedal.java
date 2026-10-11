@@ -35,7 +35,7 @@ public final class TrophyMedal {
             g.pose().mulPose(Axis.XP.rotationDegrees(pitch));
             g.pose().mulPose(Axis.YP.rotationDegrees(yaw));
             g.pose().mulPose(Axis.ZP.rotationDegrees(roll));
-            int tier = entry.tier();
+            int tier = entry.milestone() == null ? entry.tier() : entry.milestone().tier();
             int metal = color(locked ? 0x99978E : TrophyTier.color(tier), opacity);
             int gold = locked ? metal : color(tier >= 7 ? 0xC9AB61 : TrophyTier.color(tier), opacity);
             float thickness = 1.3f + Math.min(7, Math.max(0, tier)) * .42f;
@@ -95,6 +95,20 @@ public final class TrophyMedal {
     public static String localOwnerName() {
         var player = Minecraft.getInstance().player;
         return player == null ? "" : player.getGameProfile().getName();
+    }
+    /** A small cast cup, using the same geometry and lighting as the surrounding medal. */
+    static void cup(GuiGraphics g, int tint) {
+        int metal = color(0xE2C180, (tint >>> 24) / 255f);
+        box(g, -5, -8, 5, -3, 3, 7, metal);
+        box(g, -4, -3, 4, -1, 3, 7, metal);
+        box(g, -2, -1, 2, 3, 3, 7, shade(metal, .85f));
+        box(g, -5, 3, 5, 5, 3, 7, metal);
+        for (int side : new int[]{-1, 1}) {
+            box(g, side * 7 - 1, -7, side * 7 + 1, -3, 3, 5, metal);
+            box(g, side * 5 - 1, -8, side * 5 + 1, -6, 3, 5, metal);
+            box(g, side * 5 - 1, -4, side * 5 + 1, -2, 3, 5, metal);
+        }
+        box(g, -4, -7.8f, 4, -7.2f, 7, 7.2f, shade(metal, 1.25f));
     }
     private static void fittedLabel(GuiGraphics g, String text, float y, float z, float maxScale, int color) {
         float scale = Math.min(maxScale, 22f / Math.max(1, Minecraft.getInstance().font.width(text)));

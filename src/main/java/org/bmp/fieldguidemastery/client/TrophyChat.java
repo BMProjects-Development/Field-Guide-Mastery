@@ -19,7 +19,7 @@ public final class TrophyChat {
         while (POSTS.size() > 100) POSTS.remove(POSTS.keySet().iterator().next());
         Style link = link(packet);
         var message = Component.literal("◆ ").append(Component.translatable("mastery.social.show", packet.ownerName(),
-                Component.translatable(packet.entry().nameKey()), MasteryScreen.roman(packet.entry().tier()))).withStyle(link);
+                packet.entry().displayName(), MasteryScreen.roman(packet.entry().tier()))).withStyle(link);
         message.append("\n").append(Component.literal(" ").withStyle(link.withInsertion(key))).append("\n \n \n ");
         mc.gui.getChat().addMessage(message);
     }
@@ -64,9 +64,9 @@ public final class TrophyChat {
                 TrophyEmblem.draw(g, visuals, p.entry(), 1, top + 1, false, alpha);
                 if (cw > 70) {
                     int color = ((int) (alpha * 255) << 24) | (MasteryUi.tierColor(p.entry().tier()) & 0xFFFFFF);
-                    String name = Component.translatable(p.entry().nameKey()).getString() + " · " + MasteryScreen.roman(p.entry().tier());
+                    String name = p.entry().displayName().getString() + (p.entry().milestone() == null ? " · " + MasteryScreen.roman(p.entry().tier()) : "");
                     g.drawString(mc.font, mc.font.plainSubstrByWidth(name, cw - 40), 37, top + 4, color, false);
-                    Component count = Component.translatable(p.entry().plant() ? "mastery.total.plant" : "mastery.total.mob", p.entry().actions());
+                    Component count = Component.translatable(p.entry().milestone() != null ? "mastery.medal.collected" : p.entry().plant() ? "mastery.total.plant" : "mastery.total.mob", p.entry().actions());
                     g.drawString(mc.font, mc.font.plainSubstrByWidth(count.getString(), cw - 40), 37, top + 17, color, false);
                 }
             }

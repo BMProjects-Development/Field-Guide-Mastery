@@ -10,7 +10,11 @@ import java.util.*;
 /** Paged independently of player progress: undiscovered trophies still count toward completion. */
 public record MasteryCatalog(boolean reset, boolean complete, TrophyRules rules,
                              List<CategoryView> categories, List<TrophyDefinition> entries) implements CustomPacketPayload {
-    public record CategoryView(String id, String nameKey, int order) {}
+    public record CategoryView(String id, String nameKey, int order, String icon) {
+        public CategoryView(String id, String nameKey, int order) {
+            this(id, nameKey, order, "fieldguide:textures/gui/icons/book.png");
+        }
+    }
     public static final Type<MasteryCatalog> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("fieldguidemastery", "catalog"));
     public static final StreamCodec<FriendlyByteBuf, MasteryCatalog> CODEC = StreamCodec.ofMember(MasteryCatalog::write, MasteryCatalog::read);
     public MasteryCatalog { categories = List.copyOf(categories); entries = List.copyOf(entries); }
@@ -26,7 +30,7 @@ public record MasteryCatalog(boolean reset, boolean complete, TrophyRules rules,
         for (int i = 0; i < n; i++) thresholds.add(b.readVarInt());
         TrophyRules rules = new TrophyRules(practice, thresholds, b.readDouble(), b.readDouble());
         List<CategoryView> categories = new ArrayList<>();
-        for (int i = 0, count = size(b, 4096); i < count; i++) categories.add(new CategoryView(b.readUtf(256), b.readUtf(256), b.readVarInt()));
+        for (int i = 0, count = size(b, 4096); i < count; i++) categories.add(new CategoryView(b.readUtf(256), b.readUtf(256), b.readVarInt(), b.readUtf(256)));
         List<TrophyDefinition> entries = new ArrayList<>();
         for (int i = 0, count = size(b, 64); i < count; i++) {
             String id = b.readUtf(256), target = b.readUtf(256), name = b.readUtf(256);
@@ -42,7 +46,7 @@ public record MasteryCatalog(boolean reset, boolean complete, TrophyRules rules,
         b.writeVarInt(rules.thresholds().size()); rules.thresholds().forEach(b::writeVarInt);
         b.writeDouble(rules.attackCap()); b.writeDouble(rules.defenceCap());
         b.writeVarInt(categories.size());
-        for (var c : categories) { b.writeUtf(c.id(), 256); b.writeUtf(c.nameKey(), 256); b.writeVarInt(c.order()); }
+        for (var c : categories) { b.writeUtf(c.id(), 256); b.writeUtf(c.nameKey(), 256); b.writeVarInt(c.order()); b.writeUtf(c.icon(), 256); }
         b.writeVarInt(entries.size());
         for (var e : entries) {
             b.writeUtf(e.id(), 256); b.writeUtf(e.target(), 256); b.writeUtf(e.nameKey(), 256); b.writeBoolean(e.plant());

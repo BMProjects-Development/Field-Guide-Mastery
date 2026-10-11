@@ -180,5 +180,19 @@
   "mastery.coin.invite_hint": "Choose a medal, a side and a player. Your opponent takes the opposite side.",
   "mastery.coin.record": "Wins: %s · Losses: %s",
   "mastery.coin.result": "Result: %s",
-  "mastery.coin.settling": "The medal is settling…"
+  "mastery.coin.settling": "The medal is settling…",
+  "mastery.category.medals": "Collector medals",
+  "mastery.stats.medals": "Medals",
+  "mastery.medal.short": "%1$s trophies · %2$s",
+  "mastery.medal.goals": "Collection goals",
+  "mastery.medal.name": "%1$s trophies · Rank %2$s",
+  "mastery.medal.requirement": "Collect %1$s different trophies of rank %2$s or higher.",
+  "mastery.medal.collected": "Trophies collected: %s",
+  "mastery.medal.progress": "Trophies: %1$s / %2$s",
+  "mastery.medal.earned": "Medal earned",
+  "mastery.medal.locked": "Collection goal",
+  "mastery.medal.category_hint": "Different trophies · Required rank or higher",
+  "mastery.medal.automatic": "Awarded automatically. Goals match this modpack.",
+  "mastery.advancement.root": "Field Guide Mastery",
+  "mastery.advancement.description": "Collect trophies and earn collector medals."
 }

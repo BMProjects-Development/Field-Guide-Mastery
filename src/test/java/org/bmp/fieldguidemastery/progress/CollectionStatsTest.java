@@ -20,4 +20,10 @@ class CollectionStatsTest {
     @Test void EmptyCollectionsHaveNoArtificialCompletion() {
         assertEquals(new CollectionStats(0, 0, 0, 0, 0), CollectionStats.of(List.of(), Map.of(), 7));
     }
+    @Test void collectorMedalsAreSingleGoalsRegardlessOfTheirRank() {
+        String medal = new CollectionMilestones.Milestone(4, 25).id();
+        String locked = new CollectionMilestones.Milestone(7, 25).id();
+        assertEquals(new CollectionStats(3, 2, 1, 4, 9), CollectionStats.of(List.of(def("cow"), def(medal), def(locked)),
+                Map.of("cow", progress("cow", 3), medal, progress(medal, 4)), 7));
+    }
 }

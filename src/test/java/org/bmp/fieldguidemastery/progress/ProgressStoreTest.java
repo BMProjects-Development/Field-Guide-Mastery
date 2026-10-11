@@ -29,6 +29,17 @@ class ProgressStoreTest {
         store.get(player).imported = true; store.changed(player); store.saveAll();
         assertEquals("{invalid json", Files.readString(file));
     }
+    @Test void earnedCollectorMedalsKeepTheirDateWhenPackGoalsChange() {
+        UUID player = UUID.randomUUID();
+        String medal = new CollectionMilestones.Milestone(3, 137).id();
+        var store = new ProgressStore(directory);
+        var p = new EntryProgress(); p.researchedAt = 456; p.discovered = true; p.actions = 137;
+        store.get(player).entries.put(medal, p); store.changed(player); store.saveAll();
+        var restored = new ProgressStore(directory).get(player).entries.get(medal);
+        assertTrue(restored.researched()); assertEquals(456, restored.researchedAt); assertEquals(137, restored.actions);
+        assertFalse(CollectionMilestones.generate(80, 7).stream().anyMatch(g -> g.id().equals(medal)));
+        assertTrue(CollectionMilestones.generate(200, 7).stream().anyMatch(g -> g.count() == 200));
+    }
     @Test void futureSchemaIsProtected() throws Exception {
         UUID player = UUID.randomUUID(); Path file = directory.resolve(player + ".json");
         Files.writeString(file, "{\"schemaVersion\":2,\"entries\":{}}");

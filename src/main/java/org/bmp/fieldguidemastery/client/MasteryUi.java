@@ -53,12 +53,14 @@ public final class MasteryUi {
     public static String percent(double amount) { return String.format(Locale.ROOT, "%.1f", amount * 100); }
     public static boolean studying(EntryView v) { return v != null && v.id().equals(MasteryClient.activeResearch()); }
     public static Component stage(EntryView v) {
+        if (v != null && v.milestone() != null) return Component.translatable(v.tier() > 0 ? "mastery.medal.earned" : "mastery.medal.locked");
         if (v == null || !v.discovered()) return Component.translatable("mastery.stage.scan");
         if (v.tier() > 0) return Component.translatable("mastery.tier", MasteryScreen.roman(v.tier()));
         if (studying(v)) return Component.translatable("mastery.stage.studying");
         return Component.translatable(v.actions() >= v.required() ? "mastery.stage.ready" : "mastery.stage.practice");
     }
     public static Component next(EntryView v) {
+        if (v.milestone() != null) return Component.translatable("mastery.medal.progress", Math.min(v.actions(), v.required()), v.required());
         if (v.tier() == 0 && !MasteryClient.researchMode()) return Component.translatable("mastery.level.classic");
         if (v.tier() == 0) return Component.translatable(v.plant() ? "mastery.practice.plant" : "mastery.practice.mob",
                 v.actions(), v.required());
@@ -71,8 +73,14 @@ public final class MasteryUi {
     }
     public static List<Component> tooltip(EntryView v, boolean expanded) {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable(v.nameKey()).withStyle(s -> s.withColor(tierColor(v.tier()) & 0xFFFFFF)));
+        lines.add(v.displayName().withStyle(s -> s.withColor(tierColor(v.tier()) & 0xFFFFFF)));
         lines.add(stage(v));
+        if (v.milestone() != null) {
+            lines.add(Component.translatable("mastery.medal.requirement", v.milestone().count(), MasteryScreen.roman(v.milestone().tier())));
+            lines.add(next(v));
+            lines.add(Component.translatable("mastery.open_card").withStyle(ChatFormatting.DARK_GRAY));
+            return lines;
+        }
         if (!expanded) {
             lines.add(Component.translatable("mastery.tooltip.more").withStyle(ChatFormatting.DARK_GRAY));
             return lines;

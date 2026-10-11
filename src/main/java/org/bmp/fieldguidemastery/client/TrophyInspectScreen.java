@@ -134,7 +134,7 @@ public final class TrophyInspectScreen extends Screen {
         int inset=Math.round(motion.lift()*14), shadowAlpha=Math.round(18*(1-motion.lift()*.4f));
         for (int i = 0; i < 7; i++) g.fill(x+18+i*3+inset,y+h-53-i/2,x+displayW-18-i*3-inset,y+h-47+i/2,shadowAlpha<<24);
         int c = locked ? MasteryUi.MUTED : MasteryUi.tierColor(entry.tier());
-        String name = font.plainSubstrByWidth(Component.translatable(entry.nameKey()).getString(), w-106);
+        String name = font.plainSubstrByWidth(entry.displayName().getString(), w-106);
         g.drawString(font,name,x+64,y+11,MasteryUi.INK,false);
         // Keep the model inside its display case even at maximum zoom and oblique angles.
         g.enableScissor(x+8,y+31,x+displayW-1,y+h-36);
@@ -149,7 +149,10 @@ public final class TrophyInspectScreen extends Screen {
         if(!actions) {
         g.drawWordWrap(font,Component.translatable("mastery.tier",MasteryScreen.roman(entry.tier())),tx,y+61,tw,c);
         g.drawWordWrap(font,Component.translatable(locked ? "mastery.level.locked" : "mastery.inspect.earned"),tx,y+79,tw,MasteryUi.MUTED);
-        if (locked && MasteryClient.rules() != null) {
+        if (entry.milestone() != null) {
+            MasteryUi.paragraph(g, Component.translatable("mastery.medal.requirement", entry.milestone().count(), MasteryScreen.roman(entry.milestone().tier())), tx, y+102, tw, 3, MasteryUi.INK);
+            MasteryUi.paragraph(g, MasteryUi.next(entry), tx, y+143, tw, 2, MasteryUi.MUTED);
+        } else if (locked && MasteryClient.rules() != null) {
             g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.level.require.plant" : "mastery.level.require.mob",
                     MasteryClient.rules().required(entry.tier())),tx,y+102,tw,MasteryUi.INK);
         } else g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.inspect.count.plant" : "mastery.inspect.count.mob",entry.actions()),tx,y+102,tw,MasteryUi.INK);

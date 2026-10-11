@@ -44,7 +44,7 @@ class TrophyPacketsTest {
     }
     @Test void catalogKeepsNativeCategoryMembershipAndCustomServerRules() {
         var rules = new TrophyRules(5, List.of(20, 100, 700), .08, .03);
-        var cat = new MasteryCatalog.CategoryView("mod:animals", "category.mod.fieldguide.animals", -2);
+        var cat = new MasteryCatalog.CategoryView("mod:animals", "category.mod.fieldguide.animals", -2, "mod:textures/gui/animals.png");
         var def = new TrophyDefinition(mob.id(), mob.target(), mob.nameKey(), false, List.of(cat.id(), "mod:monsters"));
         roundTrip(MasteryCatalog.CODEC, new MasteryCatalog(true, false, rules, List.of(cat), List.of(def)));
         roundTrip(MasteryCatalog.CODEC, new MasteryCatalog(false, true, rules, List.of(), List.of()));
@@ -60,6 +60,18 @@ class TrophyPacketsTest {
             buffer.writeVarInt(0); buffer.writeVarInt(65);
             assertThrows(IllegalArgumentException.class, () -> MasteryCatalog.CODEC.decode(buffer));
         } finally { buffer.release(); }
+    }
+    @Test void collectorMedalsKeepGoalsCountersAndOwnershipAcrossPackets() {
+        var goal = new org.bmp.fieldguidemastery.progress.CollectionMilestones.Milestone(3, 25);
+        var def = new TrophyDefinition(goal.id(), "fieldguidemastery:collection_cup", "mastery.medal.name", true,
+                List.of(org.bmp.fieldguidemastery.progress.CollectionMilestones.CATEGORY));
+        var locked = def.undiscovered(3);
+        assertEquals(25, locked.required()); assertEquals(goal, locked.milestone()); assertEquals(0, locked.tier());
+        var earned = new EntryView(def.id(), def.target(), def.nameKey(), true, 31, 123, 3, 25, 25, 0, 0, true);
+        roundTrip(TrophyEarnedPacket.CODEC, new TrophyEarnedPacket(earned, true));
+        roundTrip(TrophyComparePacket.CODEC, new TrophyComparePacket(UUID.randomUUID(), "Игрок", earned, locked));
+        roundTrip(MasteryCatalog.CODEC, new MasteryCatalog(true, true, new TrophyRules(3, List.of(10,25), .05,.04),
+                List.of(new MasteryCatalog.CategoryView("medals", "mastery.category.medals", 0, "fieldguidemastery:textures/gui/icons/trophy.png")), List.of(def)));
     }
     private static <T> void roundTrip(StreamCodec<FriendlyByteBuf, T> codec, T value) {
         var buffer = new FriendlyByteBuf(Unpooled.buffer());

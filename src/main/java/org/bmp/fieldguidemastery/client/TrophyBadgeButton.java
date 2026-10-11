@@ -18,7 +18,7 @@ public final class TrophyBadgeButton extends InkButton {
     private final Consumer<EntryView> select;
     public void entry(EntryView entry) {
         view = entry; visible = entry != null; active = visible;
-        if (entry != null) setMessage(Component.translatable("mastery.badge", Component.translatable(entry.nameKey()), entry.tier()));
+        if (entry != null) setMessage(Component.translatable("mastery.badge", entry.displayName(), entry.tier()));
     }
     public EntryView entry() { return view; }
     @Override public void onPress() { if (view != null) select.accept(view); }
@@ -30,7 +30,8 @@ public final class TrophyBadgeButton extends InkButton {
         if (view.tier() == 0) TrophyEmblem.drawLocked(g, visuals, view, iconX, getY() + 1, false);
         else TrophyEmblem.draw(g, visuals, view, iconX, getY() + 1, false);
         var font = Minecraft.getInstance().font;
-        String label = MasteryUi.fit(font, Component.translatable(view.nameKey()).getString(), width - 6);
+        String label = MasteryUi.fit(font, view.milestone() == null ? view.displayName().getString()
+                : view.milestone().count() + " · " + MasteryScreen.roman(view.milestone().tier()), width - 6);
         g.drawString(font, label, getX() + (width - font.width(label)) / 2, getY() + 34, MasteryUi.INK, false);
         if (lit) g.renderOutline(getX(), getY(), width, height, MasteryUi.EDGE);
     }
