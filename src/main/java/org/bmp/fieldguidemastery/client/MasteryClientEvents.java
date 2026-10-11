@@ -40,5 +40,12 @@ public final class MasteryClientEvents {
         int y = Math.max(2, Math.min(screen.height - TrophyTabButton.HEIGHT - 2, bookTop + 52));
         event.addListener(new TrophyTabButton(x, y,
                 () -> MasteryClient.request(MasteryAction.Action.OPEN, entry)));
+        if (screen instanceof FieldGuideEntryScreen page) {
+            event.addListener(new GuideMasteryButton((screen.width - 300) / 2, bookTop,
+                    ((EntryScreenAccessor) page).mastery$getEntry()));
+        }
+    }
+    @SubscribeEvent public static void render(ScreenEvent.Render.Pre event) {
+        for (var child : event.getScreen().children()) if (child instanceof GuideMasteryButton button) button.update();
     }
 }

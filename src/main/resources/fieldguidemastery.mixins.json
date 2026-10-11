@@ -9,6 +9,9 @@
     "LivingEntityMixin"
   ],
   "client": [
+    "client.AgeableModelAccessor",
+    "client.RabbitModelAccessor",
+    "client.EntryScreenHintsMixin",
     "client.RaytracerMixin",
     "client.ScanManagerMixin",
     "client.EntryScreenAccessor",

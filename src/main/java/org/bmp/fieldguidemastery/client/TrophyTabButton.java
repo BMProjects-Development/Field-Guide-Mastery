@@ -24,6 +24,13 @@ public final class TrophyTabButton extends AbstractButton {
     @Override public void onPress() { action.run(); }
 
     @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        long pending = 0, ready = 0;
+        if (player != null) for (var v : MasteryClient.entries(player.getUUID()).values()) {
+            if (v.tier() == 0) { pending++; if (v.actions() >= v.required()) ready++; }
+        }
+        setTooltip(Tooltip.create(getMessage().copy().append("\n")
+                .append(Component.translatable("mastery.tab.pending", pending, ready))));
         int x = getX(), y = getY();
         boolean highlighted = isHoveredOrFocused();
         int edge = highlighted ? 0xFFE4C887 : 0xFF80603B;
@@ -55,6 +62,8 @@ public final class TrophyTabButton extends AbstractButton {
         g.fill(cx + 2, cy + 1, cx + 10, cy + 2, 0xFFFFE6A0);
         g.fill(cx + 2, cy + 2, cx + 3, cy + 5, 0xFFFFD775);
         if (highlighted) g.fill(cx + 8, cy + 3, cx + 9, cy + 4, 0xFFFFF4CE);
+        if (pending > 0) g.fill(x + WIDTH - 5, y + 2, x + WIDTH - 2, y + 5,
+                ready > 0 ? 0xFF8FBE91 : 0xFFE6BA51);
     }
 
     @Override protected void updateWidgetNarration(NarrationElementOutput output) {
