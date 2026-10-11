@@ -28,6 +28,7 @@ public final class TrickScreen extends Screen {
     private double accumulator;
     private String notice="";
     private InkButton start,style,invite,player;
+    private InkButton guide,rules;
     private final List<InkButton> tabs=new ArrayList<>();
     public TrickScreen(Screen parent,EntryView medal) { this(parent,medal,UUID.randomUUID()); connected=false; }
     public TrickScreen(Screen parent,EntryView medal,UUID screen) {
@@ -36,10 +37,24 @@ public final class TrickScreen extends Screen {
     }
     private static Component tr(String key,Object... args) { return Component.translatable("mastery.tricks."+key,args); }
     private String modeKey() { return mode.name().toLowerCase(Locale.ROOT); }
+    public EntryView medal() { return medal; }
+    public TrickState state() { return state; }
+    public boolean waiting() { return waiting||submitting; }
+    public void pollRequestTimeout() {
+        if(waiting && System.nanoTime()-requestTime>10_000_000_000L) {
+            waiting=submitting=false; notice="mastery.tricks.timeout";
+            if(run!=null && run.finished()) run=null;
+            refreshWidgets();
+        }
+    }
     @Override protected void init() {
         w=Math.min(480,width-12); h=Math.min(280,height-12); x=(width-w)/2; y=(height-h)/2;
         boardW=Math.round((w-34)*.57f); detailX=x+boardW+23; detailW=x+w-10-detailX;
         lastFrame=System.nanoTime(); down=click=toss=false; tabs.clear();
+        guide=addRenderableWidget(new InkButton(x+w-154,y+5,48,18,tr("guide.short"),()->minecraft.setScreen(new TrickGuideScreen(this,this,mode,medal))));
+        guide.setTooltip(Tooltip.create(tr("guide.open")));
+        rules=addRenderableWidget(new InkButton(x+w-103,y+5,48,18,tr("rules.short"),()->minecraft.setScreen(new TrickRulesScreen(this,this,mode))));
+        rules.setTooltip(Tooltip.create(tr("rules.title")));
         for(var m:TrickRun.Mode.values()) {
             int i=m.ordinal(),tabW=(w-24)/3;
             InkButton button=addRenderableWidget(new InkButton(x+10+i*(tabW+2),y+33,tabW,19,
@@ -48,7 +63,7 @@ public final class TrickScreen extends Screen {
         }
         addRenderableWidget(new InkButton(x+10,y+h-27,54,18,Component.translatable("mastery.inspect.back"),this::onClose));
         start=addRenderableWidget(new InkButton(x+70,y+h-27,Math.max(74,boardW-60),18,tr("start"),this::start));
-        style=addRenderableWidget(new InkButton(detailX,y+h-27,detailW,18,tr("style.0"),this::cycleStyle));
+        style=addRenderableWidget(new InkButton(detailX,y+h-27,detailW,18,tr("effects.title"),()->minecraft.setScreen(new TrickEffectsScreen(this))));
         style.setTooltip(Tooltip.create(tr("cosmetic_hint")));
         player=addRenderableWidget(new InkButton(detailX,y+h-80,detailW,18,Component.empty(),()-> { friend++; refreshWidgets(); }));
         invite=addRenderableWidget(new InkButton(detailX,y+h-57,detailW,18,tr("challenge"),this::invite));
@@ -80,9 +95,10 @@ public final class TrickScreen extends Screen {
         mode=selected; run=null; state=null;
         request(TrickAction.Action.OPEN,CoinAction.NONE,0,new byte[0]); refreshWidgets();
     }
-    private void cycleStyle() {
+    public void chooseEffect(int effect) {
         if(state==null || waiting || running() || submitting) return;
-        request(TrickAction.Action.STYLE,challenge(),(state.cosmetic()+1)%(state.unlocked()+1),new byte[0]); refreshWidgets();
+        if(effect<0||effect>state.unlocked()) return;
+        request(TrickAction.Action.STYLE,challenge(),effect,new byte[0]); refreshWidgets();
     }
     private void invite() {
         if(state==null || state.result()==null || state.players().isEmpty()) return;
@@ -93,8 +109,9 @@ public final class TrickScreen extends Screen {
         boolean idle=!running()&&!waiting&&!submitting;
         start.active=idle && state!=null && state.medal()!=null;
         start.setMessage(tr(waiting||submitting?"waiting":run!=null&&run.finished()||state!=null&&state.phase()==TrickState.Phase.RESULT?"retry":"start"));
-        style.active=idle && state!=null && state.unlocked()>0;
-        style.setMessage(tr("style."+(state==null?0:state.cosmetic())));
+        guide.active=rules.active=idle;
+        style.active=idle && state!=null;
+        style.setMessage(tr("effects.open",state==null?1:state.unlocked()+1));
         for(int i=0;i<tabs.size();i++) { tabs.get(i).active=idle; tabs.get(i).selected=i==mode.ordinal(); }
         boolean result=idle && state!=null && state.phase()==TrickState.Phase.RESULT && state.result()!=null;
         player.visible=invite.visible=result;
@@ -106,11 +123,7 @@ public final class TrickScreen extends Screen {
     @Override public void render(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
         long now=System.nanoTime(); double elapsed=Math.max(0,(now-lastFrame)/1e9); lastFrame=now;
-        if(waiting && now-requestTime>10_000_000_000L) {
-            waiting=submitting=false; notice="mastery.tricks.timeout";
-            if(run!=null && run.finished()) run=null;
-            refreshWidgets();
-        }
+        pollRequestTimeout();
         if(running()) {
             accumulator+=elapsed;
             while(accumulator>=1.0/TrickRun.HZ && running()) {
@@ -127,7 +140,7 @@ public final class TrickScreen extends Screen {
         }
         effects.advance((float)elapsed);
         MasteryUi.panel(g,x,y,w,h);
-        g.drawString(font,title,x+12,y+10,MasteryUi.INK,false);
+        MasteryUi.text(g,title,x+12,y+10,w-174,MasteryUi.INK);
         String time=running()?String.format(Locale.ROOT,"%.1f s",(TrickRun.LIMIT-run.ticks())/(double)TrickRun.HZ):"30 s";
         g.drawString(font,time,x+w-12-font.width(time),y+10,MasteryUi.MUTED,false);
         drawBoard(g,mx,my);
@@ -166,7 +179,7 @@ public final class TrickScreen extends Screen {
     private double boardHalfHeight() { return Math.max(20,(h-111)/2.0); }
     private double boardCenterY() { return y+64+boardHalfHeight(); }
     private static int normalize(double v) { return (int)Math.round(Math.clamp(v,-1,1)*1000); }
-    private int effectColor() { return switch(state==null?0:state.cosmetic()) { case 1->0xFFD99A62; case 2->0xFF8CDCC6; case 3->0xFFFFE49B; default->MasteryUi.medalColor(medal); }; }
+    private int effectColor() { return TrickEffectsScreen.color(state==null?0:state.cosmetic(),MasteryUi.medalColor(medal)); }
     private void drawBoard(GuiGraphics g,int mx,int my) {
         int bx=x+10,by=y+60,bh=h-101; double cx=bx+boardW/2.0,cy=boardCenterY();
         g.fill(bx,by,bx+boardW,by+bh,0xFF302D29);

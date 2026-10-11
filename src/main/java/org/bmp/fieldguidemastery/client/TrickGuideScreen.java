@@ -1,0 +1,114 @@
+package org.bmp.fieldguidemastery.client;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.bmp.fieldguidemastery.game.*;
+import org.bmp.fieldguidemastery.network.EntryView;
+import org.lwjgl.glfw.GLFW;
+import java.util.Locale;
+
+/** In-game video guide: real medal, recorded controls, transport controls and scrub timeline. */
+public final class TrickGuideScreen extends TrickCompanionScreen {
+    private TrickRun.Mode mode;
+    private TrickLesson lesson;
+    private final EntryView medal;
+    private final TrophyVisuals visuals=new TrophyVisuals();
+    private final TrophyToyEffects effects=new TrophyToyEffects();
+    private int x,y,w,h,bw,dx,dw,timelineY;
+    private long lastFrame;
+    private double accumulator;
+    private double speed=.5;
+    private boolean playing=true,scrubbing;
+    private InkButton play;
+    public TrickGuideScreen(Screen back,TrickScreen owner,TrickRun.Mode mode,EntryView medal) {
+        super(tr("guide.title"),back,owner); this.mode=mode; this.medal=medal; lesson=new TrickLesson(mode);
+    }
+    @Override protected void init() {
+        w=Math.min(480,width-12); h=Math.min(280,height-12); x=(width-w)/2; y=(height-h)/2;
+        bw=Math.round((w-34)*.57f); dx=x+bw+23; dw=x+w-10-dx; timelineY=y+h-53; lastFrame=System.nanoTime();
+        var rate=addRenderableWidget(new InkButton(x+w-44,y+5,34,18,Component.literal(speed==.5?"0.5×":"1×"),()->{ speed=speed==.5?1:.5; rebuildWidgets(); }));
+        rate.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("guide.speed")));
+        for(var m:TrickRun.Mode.values()) {
+            int tabW=(w-24)/3;
+            var tab=addRenderableWidget(new InkButton(x+10+m.ordinal()*(tabW+2),y+33,tabW,19,tr("mode."+m.name().toLowerCase(Locale.ROOT)),()->{
+                mode=m; lesson=new TrickLesson(m); accumulator=0; effects.clear(); rebuildWidgets();
+            })); tab.selected=m==mode;
+        }
+        addRenderableWidget(new InkButton(x+10,y+h-27,52,18,Component.translatable("mastery.inspect.back"),this::onClose));
+        play=addRenderableWidget(new InkButton(x+66,y+h-27,68,18,tr(playing?"guide.pause":"guide.play"),this::toggle));
+        var restart=addRenderableWidget(new InkButton(x+138,y+h-27,22,18,Component.literal("|<"),()->seek(0)));
+        restart.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("guide.restart")));
+        var previous=addRenderableWidget(new InkButton(x+164,y+h-27,22,18,Component.literal("‹"),()->seek(lesson.frame()-60)));
+        previous.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("guide.previous")));
+        var next=addRenderableWidget(new InkButton(x+190,y+h-27,22,18,Component.literal("›"),()->seek(lesson.frame()+60)));
+        next.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("guide.next")));
+        addRenderableWidget(new InkButton(x+w-82,y+h-27,72,18,tr("rules.open"),()->minecraft.setScreen(new TrickRulesScreen(this,owner,mode))));
+    }
+    private void toggle() { playing=!playing; play.setMessage(tr(playing?"guide.pause":"guide.play")); lastFrame=System.nanoTime(); }
+    private void seek(int frame) { lesson.seek(frame); effects.clear(); accumulator=0; lastFrame=System.nanoTime(); }
+    private void scrub(double mx) { seek((int)Math.round(Math.clamp((mx-x-12)/(w-24),0,1)*lesson.length())); }
+    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+        super.renderBackground(g,mx,my,dt);
+        long now=System.nanoTime(); double seconds=Math.clamp((now-lastFrame)/1e9,0,.25); lastFrame=now;
+        if(playing&&!scrubbing) {
+            accumulator+=seconds*speed;
+            while(accumulator>=1.0/TrickRun.HZ) {
+                lesson.advance(); accumulator-=1.0/TrickRun.HZ;
+                if(lesson.run().event()==TrickRun.Event.PERFECT) effects.ring(x+10+bw/2f,y+60+(h-131)/2f,0xFFFFE49B,22,true);
+            }
+            effects.advance((float)seconds);
+        }
+        MasteryUi.panel(g,x,y,w,h);
+        MasteryUi.text(g,title,x+12,y+10,w-63,MasteryUi.INK);
+        int by=y+60,bh=h-131; float cx=x+10+bw/2f,cy=by+bh/2f,sx=bw/2f,sy=Math.max(18,(bh-18)/2f);
+        g.fill(x+10,by,x+10+bw,by+bh,0xFF302D29);
+        var run=lesson.run(); var input=lesson.input(); float px=cx,py=cy,size=Math.min(77,bw*.34f),yaw=-18,pitch=-8,roll=0;
+        g.enableScissor(x+11,by+1,x+9+bw,by+bh-1);
+        if(mode==TrickRun.Mode.BALANCE) {
+            yaw=66; roll=(float)(run.tilt()*60);
+            g.fill(x+22,(int)(cy+size*.46),x+bw-2,(int)(cy+size*.46)+2,0xFF827968);
+            int hand=Math.round(cx+input.x()/1000f*sx); g.fill(hand-5,(int)(cy+size*.46)+4,hand+6,(int)(cy+size*.46)+6,0xFFFFE49B);
+        } else if(mode==TrickRun.Mode.SPIN) {
+            yaw=(float)run.angle();
+            if(run.released()) ring(g,cx,cy,sx*.36f,sy*.36f,run.turns()>0&&Math.abs(StrictMath.IEEEremainder(run.angle(),180))<=12?0xFFFFE49B:0xFF827968);
+        } else {
+            size=Math.min(42,bw*.20f); px+=run.medalX()*sx; py+=run.medalY()*sy; yaw=run.airborne()?(float)(run.phase()*360):-18;
+            if(run.airborne()) ring(g,px,py,sx*.26f,sy*.26f,0xFFB5AB96);
+            if(run.airborne() && run.phase()>=.68&&run.phase()<=.88) ring(g,px,py,sx*.12f,sy*.12f,0xFFFFE49B);
+        }
+        TrophyMedal.draw(g,visuals,medal,px,py,size,yaw,pitch,0,0,false,1,TrophyMedal.localOwnerName(),1,roll,.55f);
+        effects.render(g);
+        // A high-contrast cursor and click flash make the controls visible without watching the player's mouse.
+        g.pose().pushPose(); g.pose().translate(0,0,450);
+        int pointerX=Math.round(cx+input.x()/1000f*sx),pointerY=Math.round(cy+input.y()/1000f*sy);
+        if(input.down() || run.feedback()>0) ring(g,pointerX,pointerY,9,9,0xFFFFE49B);
+        for(int i=0;i<7;i++) g.fill(pointerX,pointerY+i,pointerX+1+i/2,pointerY+i+1,0xFFFFFFFF);
+        g.pose().popPose(); g.disableScissor();
+        MasteryUi.paragraph(g,tr("guide.step."+lesson.stage()),dx,y+63,dw,2,MasteryUi.ACCENT);
+        MasteryUi.paragraph(g,tr("guide.explain."+lesson.stage()),dx,y+89,dw,Math.max(2,(h-169)/11),MasteryUi.INK);
+        Component control=tr(mode==TrickRun.Mode.CATCH&&lesson.frame()<=61?"guide.space":input.down()?"guide.mouse_down":"guide.mouse_up");
+        MasteryUi.text(g,control,x+14,by+bh+6,bw-8,MasteryUi.INK);
+        MasteryUi.text(g,tr("guide.demo_only"),dx,y+h-72,dw,MasteryUi.MUTED);
+        g.fill(x+12,timelineY,x+w-12,timelineY+4,MasteryUi.TRACK);
+        int marker=x+12+Math.round((w-24)*lesson.frame()/(float)lesson.length());
+        g.fill(x+12,timelineY,marker,timelineY+4,MasteryUi.ACCENT); g.fill(marker-1,timelineY-2,marker+2,timelineY+6,MasteryUi.INK);
+        super.render(g,mx,my,dt);
+    }
+    private static void ring(GuiGraphics g,float cx,float cy,float rx,float ry,int color) {
+        for(int i=0;i<32;i++) { double a=i*Math.PI/16; int px=Math.round(cx+(float)Math.cos(a)*rx),py=Math.round(cy+(float)Math.sin(a)*ry); g.fill(px,py,px+2,py+2,color); }
+    }
+    @Override public boolean mouseClicked(double mx,double my,int button) {
+        if(button==0 && mx>=x+12&&mx<x+w-12&&my>=timelineY-4&&my<timelineY+10) { scrubbing=true; scrub(mx); return true; }
+        return super.mouseClicked(mx,my,button);
+    }
+    @Override public boolean mouseDragged(double mx,double my,int button,double deltaX,double deltaY) {
+        if(scrubbing&&button==0) { scrub(mx); return true; } return super.mouseDragged(mx,my,button,deltaX,deltaY);
+    }
+    @Override public boolean mouseReleased(double mx,double my,int button) { if(button==0) scrubbing=false; return super.mouseReleased(mx,my,button); }
+    @Override public boolean keyPressed(int key,int scan,int modifiers) {
+        if(key==GLFW.GLFW_KEY_SPACE) { toggle(); return true; }
+        if(key==GLFW.GLFW_KEY_LEFT||key==GLFW.GLFW_KEY_RIGHT) { seek(lesson.frame()+(key==GLFW.GLFW_KEY_LEFT?-60:60)); return true; }
+        return super.keyPressed(key,scan,modifiers);
+    }
+}

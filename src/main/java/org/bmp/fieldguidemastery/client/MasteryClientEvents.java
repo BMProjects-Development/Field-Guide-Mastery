@@ -28,7 +28,7 @@ public final class MasteryClientEvents {
     @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre event) {
         var screen = event.getScreen();
         if (!(screen instanceof BookScreen || screen instanceof MasteryScreen || screen instanceof TrophyLevelsScreen
-                || screen instanceof TrophyComparisonScreen || screen instanceof TrophyInspectScreen || screen instanceof CoinGameScreen || screen instanceof TrickScreen)) return;
+                || screen instanceof TrophyComparisonScreen || screen instanceof TrophyInspectScreen || screen instanceof CoinGameScreen || screen instanceof TrickScreen || screen instanceof TrickCompanionScreen)) return;
         var focused = screen.getFocused();
         if (focused instanceof net.minecraft.client.gui.components.EditBox
                 || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextFieldWidget

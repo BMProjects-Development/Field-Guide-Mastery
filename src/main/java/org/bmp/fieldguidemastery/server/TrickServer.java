@@ -13,7 +13,7 @@ import java.util.*;
 public final class TrickServer {
     private record Challenge(UUID id, UUID host, String name, TrickRun.Mode mode, int score, EntryView medal, long expires) {}
     private record Session(UUID screen, UUID id, TrickRun.Mode mode, EntryView medal, Challenge challenge, long started) {}
-    private record Result(TrickRun.Mode mode, TrickRecords.Best best, EntryView medal) {}
+    private record Result(UUID screen, TrickRun.Mode mode, TrickRecords.Best best, EntryView medal) {}
     private static final Map<UUID,Session> RUNS=new HashMap<>();
     private static final Map<UUID,Result> LAST=new HashMap<>();
     private static final Map<UUID,Challenge> CHALLENGES=new HashMap<>();
@@ -74,7 +74,10 @@ public final class TrickServer {
             }
             case STYLE -> {
                 records.select(id,a.cosmetic());
-                state(p,TrickState.Phase.LOBBY,false,a.screen(),CoinAction.NONE,a.mode(),medal,c,null,false,records.save()?"":"mastery.tricks.save_retry");
+                Result last=LAST.get(id);
+                boolean result=last!=null && last.screen().equals(a.screen()) && last.mode()==a.mode();
+                state(p,result?TrickState.Phase.RESULT:TrickState.Phase.LOBBY,false,a.screen(),CoinAction.NONE,a.mode(),medal,c,
+                        result?last.best():null,false,records.save()?"":"mastery.tricks.save_retry");
             }
             case INVITE -> invite(p,a);
             default -> {}
@@ -91,7 +94,7 @@ public final class TrickServer {
             if((now-s.started())/1e9 > replay.ticks()/(double)TrickRun.HZ+5) throw new IllegalArgumentException("Stale replay");
             int unlocked=records.unlocked(p.getUUID()); boolean improved=records.record(p.getUUID(),replay);
             boolean saved=records.save();
-            LAST.put(p.getUUID(),new Result(s.mode(),new TrickRecords.Best(replay.score(),replay.bestCombo(),replay.perfects()),s.medal()));
+            LAST.put(p.getUUID(),new Result(s.screen(),s.mode(),new TrickRecords.Best(replay.score(),replay.bestCombo(),replay.perfects()),s.medal()));
             String notice=records.unlocked(p.getUUID())>unlocked?"mastery.tricks.unlocked":"";
             if(s.challenge()!=null) {
                 boolean met=replay.score()>=s.challenge().score();
