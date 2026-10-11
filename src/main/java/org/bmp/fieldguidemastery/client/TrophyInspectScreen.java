@@ -9,6 +9,7 @@ public final class TrophyInspectScreen extends Screen {
     private final EntryView entry;
     private final boolean locked;
     private final Screen parent;
+    private final String ownerName;
     private final TrophyVisuals visuals = new TrophyVisuals();
     private final MedalMotion motion = new MedalMotion();
     private int x, y, w, h;
@@ -16,7 +17,11 @@ public final class TrophyInspectScreen extends Screen {
     private boolean turning;
     private long lastFrame;
     public TrophyInspectScreen(EntryView entry, boolean locked, Screen parent) {
+        this(entry, locked, parent, TrophyMedal.localOwnerName());
+    }
+    public TrophyInspectScreen(EntryView entry, boolean locked, Screen parent, String ownerName) {
         super(Component.translatable("mastery.inspect")); this.entry = entry; this.locked = locked; this.parent = parent;
+        this.ownerName = ownerName;
     }
     @Override protected void init() {
         w = Math.min(360, width - 12); h = Math.min(228, height - 12); x = (width-w)/2; y = (height-h)/2;
@@ -54,7 +59,7 @@ public final class TrophyInspectScreen extends Screen {
         // Keep the model inside its display case even at maximum zoom and oblique angles.
         g.enableScissor(x+8,y+31,x+179,y+h-36);
         TrophyMedal.draw(g,visuals,entry,x+94,y+108,112*zoom,motion.yaw(),motion.pitch(),
-                locked ? 0 : motion.headX(),locked ? 0 : motion.headY(),locked,1,!locked);
+                locked ? 0 : motion.headX(),locked ? 0 : motion.headY(),locked,1,ownerName);
         g.disableScissor();
         int tx = x+194, tw = w-208;
         g.drawWordWrap(font,Component.translatable("mastery.tier",MasteryScreen.roman(entry.tier())),tx,y+47,tw,c);

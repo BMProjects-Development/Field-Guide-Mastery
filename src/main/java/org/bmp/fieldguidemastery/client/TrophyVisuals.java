@@ -25,7 +25,6 @@ import java.util.*;
 
 public final class TrophyVisuals {
     private final Map<String, Entity> entities = new HashMap<>();
-    private final Map<ResourceLocation, Integer> eyelids = new HashMap<>();
 
     private Entity entity(EntryView view, EntityType<?> type) {
         var level = Minecraft.getInstance().level;
@@ -45,15 +44,15 @@ public final class TrophyVisuals {
     }
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void head(GuiGraphics g, EntryView v, int x, int y, int size, int tint) {
-        renderHead(g, v, x, y, size, tint, false, 0, 0, false);
+        renderHead(g, v, x, y, size, tint, false, 0, 0);
     }
     /** Medal-local coordinates: the caller supplies depth and rotation. */
-    public void sculpture(GuiGraphics g, EntryView v, float swingX, float swingY, int tint, boolean animateEyes) {
-        renderHead(g, v, -9, -11, 18, tint, true, swingX, swingY, animateEyes);
+    public void sculpture(GuiGraphics g, EntryView v, float swingX, float swingY, int tint) {
+        renderHead(g, v, -7, -9, 14, tint, true, swingX, swingY);
     }
     @SuppressWarnings({"rawtypes", "unchecked"})
     private void renderHead(GuiGraphics g, EntryView v, int x, int y, int size, int tint,
-                            boolean sculpture, float swingX, float swingY, boolean animateEyes) {
+                            boolean sculpture, float swingX, float swingY) {
         Object core = EntryResolver.resolveRegistryObject(ResourceLocation.parse(v.target()));
         if (core instanceof Block block && block.asItem() != net.minecraft.world.item.Items.AIR) {
             g.pose().pushPose();
@@ -117,7 +116,7 @@ public final class TrophyVisuals {
                 (int) Math.ceil(bottomRight.x), (int) Math.ceil(bottomRight.y));
         g.pose().pushPose();
         try {
-            g.pose().translate(x + size / 2f, y + size / 2f, sculpture ? 8 : 150);
+            g.pose().translate(x + size / 2f, y + size / 2f, sculpture ? 6.5f : 150);
             float scale = (size - 3) / (span * 1.15f);
             g.pose().scale(scale, scale, -scale);
             g.pose().mulPose(Axis.XP.rotationDegrees((sculpture ? 0 : -8) + swingX));
@@ -128,53 +127,11 @@ public final class TrophyVisuals {
             var buffer = g.bufferSource().getBuffer(model.renderType(livingRenderer.getTextureLocation(living)));
             for (ModelPart part : parts) part.render(g.pose(), buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
             g.flush();
-            if (animateEyes && blinking(v) && parts.size() == 1) {
-                blink(g, parts.getFirst(), livingRenderer.getTextureLocation(living), tint);
-            }
         } finally {
             g.pose().popPose();
             if (!sculpture) g.disableScissor();
             Lighting.setupFor3DItems();
         }
-    }
-    /** These vanilla heads share the standard 8x8 face layout; other/resource-pack layouts stay untouched. */
-    private boolean blinking(EntryView v) {
-        String target = v.target();
-        boolean supported = target.equals("entity:minecraft/zombie") || target.equals("entity:minecraft/husk")
-                || target.equals("entity:minecraft/drowned") || target.equals("entity:minecraft/creeper");
-        var mc = Minecraft.getInstance();
-        return supported && mc.level != null && (mc.level.getGameTime() + Math.floorMod(target.hashCode(), 87)) % 87 < 3;
-    }
-    private void blink(GuiGraphics g, ModelPart part, ResourceLocation texture, int tint) {
-        int lid = eyelids.computeIfAbsent(texture, id -> {
-            try {
-                var resource = Minecraft.getInstance().getResourceManager().getResource(id).orElseThrow();
-                // Do not paint guessed eyelids onto a replacement texture from a resource pack.
-                if (!resource.sourcePackId().equals("vanilla")) return 0;
-                try (var stream = resource.open(); var pixels = com.mojang.blaze3d.platform.NativeImage.read(stream)) {
-                    if (pixels.getWidth() != 64) return 0;
-                    int abgr = pixels.getPixelRGBA(10, id.getPath().endsWith("/creeper.png") ? 9 : 11);
-                    return 0xFF000000 | (abgr & 255) << 16 | abgr & 0xFF00 | (abgr >> 16 & 255);
-                }
-            } catch (java.io.IOException | java.util.NoSuchElementException ignored) { return 0; }
-        });
-        if (lid == 0) return;
-        g.pose().pushPose();
-        try {
-            part.translateAndRotate(g.pose());
-            var out = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.debugQuads());
-            boolean creeper = texture.getPath().endsWith("/creeper.png");
-            float top = (creeper ? -6 : -4) / 16f, bottom = (creeper ? -4 : -3) / 16f;
-            for (int side : new int[]{-1, 1}) {
-                float left = (side < 0 ? -3 : 1) / 16f, right = left + 2 / 16f;
-                int color = tint & 0xFF000000 | lid & 0xFFFFFF;
-                out.addVertex(g.pose().last().pose(),left,top,-4.015f/16).setColor(color);
-                out.addVertex(g.pose().last().pose(),right,top,-4.015f/16).setColor(color);
-                out.addVertex(g.pose().last().pose(),right,bottom,-4.015f/16).setColor(color);
-                out.addVertex(g.pose().last().pose(),left,bottom,-4.015f/16).setColor(color);
-            }
-            g.flush();
-        } finally { g.pose().popPose(); }
     }
     private void fallback(GuiGraphics g, EntryView v, int x, int y, int size, int tint) {
         g.setColor(1, 1, 1, (tint >>> 24) / 255f);

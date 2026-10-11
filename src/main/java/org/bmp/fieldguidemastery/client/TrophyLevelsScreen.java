@@ -11,12 +11,17 @@ import java.util.*;
 public final class TrophyLevelsScreen extends Screen {
     private final EntryView entry;
     private final Screen parent;
+    private final String ownerName;
     private final TrophyVisuals visuals = new TrophyVisuals();
     private final List<InkButton> levels = new ArrayList<>();
     private int selected, page, x, y, w, h, slots;
     private InkButton previous, next;
     public TrophyLevelsScreen(EntryView entry, Screen parent) {
+        this(entry, parent, TrophyMedal.localOwnerName());
+    }
+    public TrophyLevelsScreen(EntryView entry, Screen parent, String ownerName) {
         super(Component.translatable("mastery.levels")); this.entry = entry; this.parent = parent;
+        this.ownerName = ownerName;
         selected = Math.max(1, entry.tier());
     }
     private TrophyRules rules() { return MasteryClient.rules(); }
@@ -46,7 +51,7 @@ public final class TrophyLevelsScreen extends Screen {
         next = addRenderableWidget(new InkButton(x + w - 23, y + 60, 18, 17, Component.literal("›"), () -> { page++; refresh(); }));
         refresh();
         addRenderableWidget(new InkButton(x + 26, y + 184, 84, 17, Component.translatable("mastery.inspect"),
-                () -> minecraft.setScreen(new TrophyInspectScreen(preview(selected), selected > entry.tier(), this))));
+                () -> minecraft.setScreen(new TrophyInspectScreen(preview(selected), selected > entry.tier(), this, ownerName))));
     }
     private void refresh() {
         if (rules() == null) return;

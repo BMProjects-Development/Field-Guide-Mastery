@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
 import org.bmp.fieldguidemastery.network.EntryView;
 import org.bmp.fieldguidemastery.progress.TrophyTier;
 import org.joml.Vector3f;
@@ -14,10 +15,10 @@ public final class TrophyMedal {
     private static final int SIDES = 12;
     public static void draw(GuiGraphics g, TrophyVisuals visuals, EntryView entry, float cx, float cy, float size,
                             float yaw, float pitch, float swingX, float swingY, boolean locked, float opacity) {
-        draw(g, visuals, entry, cx, cy, size, yaw, pitch, swingX, swingY, locked, opacity, false);
+        draw(g, visuals, entry, cx, cy, size, yaw, pitch, swingX, swingY, locked, opacity, localOwnerName());
     }
     public static void draw(GuiGraphics g, TrophyVisuals visuals, EntryView entry, float cx, float cy, float size,
-                            float yaw, float pitch, float swingX, float swingY, boolean locked, float opacity, boolean animateEyes) {
+                            float yaw, float pitch, float swingX, float swingY, boolean locked, float opacity, String ownerName) {
         g.flush(); g.pose().pushPose();
         try {
             g.pose().translate(cx, cy, 260);
@@ -64,16 +65,26 @@ public final class TrophyMedal {
             label(g, tier == 0 ? "·" : Integer.toString(tier), 0, 8.6f, 6.2f, .67f, color(0x25231F, opacity));
             // Engraved reverse, visible when rotated through 180 degrees.
             g.pose().pushPose(); g.pose().mulPose(Axis.YP.rotationDegrees(180));
-            label(g, "FG", 0, -6, thickness + .15f, .6f, shade(gold, 1.45f));
-            label(g, TrophyTier.label(tier), 0, 1, thickness + .15f, .5f, shade(gold, 1.45f));
+            String recipient = locked ? Component.translatable("mastery.medal.unclaimed").getString() : ownerName;
+            fittedLabel(g, recipient, -5, thickness + .15f, .5f, shade(gold, 1.45f));
+            fittedLabel(g, Component.translatable("mastery.medal.rank", TrophyTier.label(tier)).getString(),
+                    3, thickness + .15f, .4f, shade(gold, 1.45f));
             g.pose().popPose();
             if (locked) {
                 box(g, -3, -5, 3, 2, 1, 3, shade(metal, 1.3f));
                 box(g, -2, -8, 2, -5, 1, 2, metal);
                 box(g, -.6f, -3, .6f, 0, 3, 3.1f, shade(metal, .45f));
-            } else visuals.sculpture(g, entry, swingX, swingY, color(0xFFFFFF, opacity), animateEyes);
+            } else visuals.sculpture(g, entry, swingX, swingY, color(0xFFFFFF, opacity));
             g.flush();
         } finally { g.pose().popPose(); }
+    }
+    public static String localOwnerName() {
+        var player = Minecraft.getInstance().player;
+        return player == null ? "" : player.getGameProfile().getName();
+    }
+    private static void fittedLabel(GuiGraphics g, String text, float y, float z, float maxScale, int color) {
+        float scale = Math.min(maxScale, 22f / Math.max(1, Minecraft.getInstance().font.width(text)));
+        label(g, text, 0, y, z, scale, color);
     }
     private static void label(GuiGraphics g, String text, float x, float y, float z, float scale, int color) {
         g.pose().pushPose(); g.pose().translate(x, y, z); g.pose().scale(scale, scale, scale);

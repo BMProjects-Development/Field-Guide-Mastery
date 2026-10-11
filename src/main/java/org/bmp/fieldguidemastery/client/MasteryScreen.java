@@ -91,7 +91,7 @@ public final class MasteryScreen extends Screen {
                 MasteryClient.request(MasteryUi.studying(selected()) ? MasteryAction.Action.CANCEL : MasteryAction.Action.RESEARCH, selected)));
         share = addRenderableWidget(new InkButton(dx, y + h - 26, dw / 2 - 2, 17, Component.translatable("mastery.share_short"), () -> { socialOpen = !socialOpen; refresh(); }));
         guide = addRenderableWidget(new InkButton(dx + dw / 2 + 2, y + h - 26, dw / 2 - 2, 17, Component.literal("Field Guide"), this::openGuide));
-        levels = addRenderableWidget(new InkButton(x + 14, y + h - 26, 90, 17, Component.translatable("mastery.levels"), () -> minecraft.setScreen(new TrophyLevelsScreen(selected(), this))));
+        levels = addRenderableWidget(new InkButton(x + 14, y + h - 26, 90, 17, Component.translatable("mastery.levels"), () -> minecraft.setScreen(new TrophyLevelsScreen(selected(), this, ownerName))));
         socialButtons.clear();
         MasteryAction.Action[] actions = {MasteryAction.Action.SHARE, MasteryAction.Action.TELL, MasteryAction.Action.BOAST, MasteryAction.Action.COMPARE};
         String[] labels = {"show", "tell", "boast", "compare"};
@@ -217,7 +217,7 @@ public final class MasteryScreen extends Screen {
             g.drawWordWrap(font, Component.translatable(MasteryClient.researchMode() ? "mastery.hint.scan" : "mastery.hint.classic"), dx, y + 70, dw, MasteryUi.INK); return;
         }
         if (v.tier() > 0) {
-            TrophyMedal.draw(g, visuals, v, x + 59, y + 102, 87, -14, -6, 0, 0, false, 1);
+            TrophyMedal.draw(g, visuals, v, x + 59, y + 102, 87, -14, -6, 0, 0, false, 1, ownerName);
             g.drawCenteredString(font, Component.translatable("mastery.inspect.hint"), x + 59, y + 178, MasteryUi.MUTED);
         } else visuals.full(g, v, x + 59, y + 103, 88);
         Component tier = v.tier() == 0 ? Component.translatable("mastery.discovered_short") : Component.translatable("mastery.tier", roman(v.tier()));
@@ -246,7 +246,7 @@ public final class MasteryScreen extends Screen {
     @Override public boolean mouseClicked(double mx, double my, int button) {
         if (button == 0 && !board() && selected() != null && selected().tier() > 0
                 && mx >= x + 14 && mx < x + 104 && my >= y + 55 && my < y + 190) {
-            minecraft.setScreen(new TrophyInspectScreen(selected(), false, this)); return true;
+            minecraft.setScreen(new TrophyInspectScreen(selected(), false, this, ownerName)); return true;
         }
         if (categoryOpen && (mx < x + w - 158 || mx > x + w - 10 || my < y + 50 || my > y + 90 + categorySlots * 17)) { categoryOpen = false; refresh(); return true; }
         return super.mouseClicked(mx, my, button);

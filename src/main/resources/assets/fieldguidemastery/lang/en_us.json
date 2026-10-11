@@ -108,5 +108,7 @@
   "mastery.inspect.controls": "Drag to rotate · Scroll to zoom",
   "mastery.inspect.earned": "Unlocked trophy",
   "mastery.inspect.count.mob": "Kills: %s",
-  "mastery.inspect.count.plant": "Harvests: %s"
+  "mastery.inspect.count.plant": "Harvests: %s",
+  "mastery.medal.rank": "Level %s",
+  "mastery.medal.unclaimed": "Not awarded"
 }

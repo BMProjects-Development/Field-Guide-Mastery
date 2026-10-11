@@ -108,5 +108,7 @@
   "mastery.inspect.controls": "ЛКМ — вращать · Колесо — масштаб",
   "mastery.inspect.earned": "Открытый трофей",
   "mastery.inspect.count.mob": "Убийств: %s",
-  "mastery.inspect.count.plant": "Собрано: %s"
+  "mastery.inspect.count.plant": "Собрано: %s",
+  "mastery.medal.rank": "Уровень %s",
+  "mastery.medal.unclaimed": "Не получено"
 }
