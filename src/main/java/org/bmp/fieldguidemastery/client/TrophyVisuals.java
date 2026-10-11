@@ -19,6 +19,8 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.level.block.Block;
 import org.bmp.fieldguidemastery.mixin.client.AgeableModelAccessor;
 import org.bmp.fieldguidemastery.mixin.client.RabbitModelAccessor;
+import org.bmp.fieldguidemastery.mixin.client.MobSoundAccessor;
+import org.bmp.fieldguidemastery.mixin.client.LivingSoundAccessor;
 import org.bmp.fieldguidemastery.network.EntryView;
 import org.joml.Vector3f;
 import java.util.*;
@@ -29,6 +31,20 @@ public final class TrophyVisuals {
     private Entity entity(EntryView view, EntityType<?> type) {
         var level = Minecraft.getInstance().level;
         return level == null ? null : entities.computeIfAbsent(view.target(), key -> DummyEntities.create(type, level));
+    }
+    /** Resolve the actual mob voice (including overrides) without spawning or hurting anything. */
+    public net.minecraft.sounds.SoundEvent sound(EntryView view) {
+        Object core = EntryResolver.resolveRegistryObject(ResourceLocation.parse(view.target()));
+        if (core instanceof Block block) return block.defaultBlockState().getSoundType().getHitSound();
+        if (!(core instanceof EntityType<?> type) || !(entity(view,type) instanceof LivingEntity living))
+            return net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME;
+        if (living instanceof MobSoundAccessor mob) {
+            var ambient = mob.mastery$ambientSound(); if (ambient != null) return ambient;
+        }
+        if (type == EntityType.CREEPER) return net.minecraft.sounds.SoundEvents.CREEPER_PRIMED;
+        if (type == EntityType.BEE) return net.minecraft.sounds.SoundEvents.BEE_POLLINATE;
+        var hurt = ((LivingSoundAccessor)living).mastery$hurtSound(living.damageSources().generic());
+        return hurt == null ? net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME : hurt;
     }
     public void full(GuiGraphics g, EntryView v, int cx, int cy, int size) {
         Object core = EntryResolver.resolveRegistryObject(ResourceLocation.parse(v.target()));

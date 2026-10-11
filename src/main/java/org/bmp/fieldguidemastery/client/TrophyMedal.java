@@ -19,6 +19,10 @@ public final class TrophyMedal {
     }
     public static void draw(GuiGraphics g, TrophyVisuals visuals, EntryView entry, float cx, float cy, float size,
                             float yaw, float pitch, float swingX, float swingY, boolean locked, float opacity, String ownerName) {
+        draw(g, visuals, entry, cx, cy, size, yaw, pitch, swingX, swingY, locked, opacity, ownerName, 1);
+    }
+    public static void draw(GuiGraphics g, TrophyVisuals visuals, EntryView entry, float cx, float cy, float size,
+                            float yaw, float pitch, float swingX, float swingY, boolean locked, float opacity, String ownerName, float headScale) {
         g.flush(); g.pose().pushPose();
         try {
             g.pose().translate(cx, cy, 260);
@@ -74,7 +78,12 @@ public final class TrophyMedal {
                 box(g, -3, -5, 3, 2, 1, 3, shade(metal, 1.3f));
                 box(g, -2, -8, 2, -5, 1, 2, metal);
                 box(g, -.6f, -3, .6f, 0, 3, 3.1f, shade(metal, .45f));
-            } else visuals.sculpture(g, entry, swingX, swingY, color(0xFFFFFF, opacity));
+            } else {
+                g.pose().pushPose(); g.pose().translate(0,-2,6.5f);
+                g.pose().scale(headScale,headScale,headScale); g.pose().translate(0,2,-6.5f);
+                visuals.sculpture(g, entry, swingX, swingY, color(0xFFFFFF, opacity));
+                g.pose().popPose();
+            }
             g.flush();
         } finally { g.pose().popPose(); }
     }

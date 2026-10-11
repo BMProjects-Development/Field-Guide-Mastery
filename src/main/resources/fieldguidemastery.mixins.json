@@ -9,6 +9,8 @@
     "LivingEntityMixin"
   ],
   "client": [
+    "client.MobSoundAccessor",
+    "client.LivingSoundAccessor",
     "client.ChatComponentMixin",
     "client.AgeableModelAccessor",
     "client.RabbitModelAccessor",

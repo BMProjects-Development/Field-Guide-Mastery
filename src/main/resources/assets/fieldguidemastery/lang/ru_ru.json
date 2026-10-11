@@ -110,5 +110,9 @@
   "mastery.inspect.count.mob": "Убийств: %s",
   "mastery.inspect.count.plant": "Собрано: %s",
   "mastery.medal.rank": "Уровень %s",
-  "mastery.medal.unclaimed": "Не получено"
+  "mastery.medal.unclaimed": "Не получено",
+  "mastery.inspect.flip": "Оборот",
+  "mastery.inspect.touch": "Нажми: звук и искры",
+  "mastery.inspect.toss": "Подбросить",
+  "mastery.inspect.flip_hint": "Или дважды нажми на медаль"
 }

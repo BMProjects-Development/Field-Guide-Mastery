@@ -110,5 +110,9 @@
   "mastery.inspect.count.mob": "Kills: %s",
   "mastery.inspect.count.plant": "Harvests: %s",
   "mastery.medal.rank": "Level %s",
-  "mastery.medal.unclaimed": "Not awarded"
+  "mastery.medal.unclaimed": "Not awarded",
+  "mastery.inspect.flip": "Flip",
+  "mastery.inspect.touch": "Tap: sound and sparks",
+  "mastery.inspect.toss": "Toss",
+  "mastery.inspect.flip_hint": "Or double-click the medal"
 }

@@ -4,6 +4,25 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MedalMotionTest {
+    @Test void tossReturnsToTheSameFaceAndEmitsExactlyOneLanding() {
+        var motion=new MedalMotion(); float start=motion.yaw(); motion.toss();
+        for(int i=0;i<10;i++) motion.advance(.05f,false);
+        assertTrue(motion.lift()>.8);
+        for(int i=0;i<20;i++) motion.advance(.05f,false);
+        assertEquals(start+360,motion.yaw(),.01);
+        assertEquals(-8,motion.pitch(),.01); assertEquals(0,motion.lift());
+        assertTrue(motion.takeLanding()); assertFalse(motion.takeLanding());
+    }
+    @Test void flipShowsTheReverseAndGrabbingCancelsATossWithoutALanding() {
+        var motion=new MedalMotion(); float start=motion.yaw(); motion.flip();
+        for(int i=0;i<20;i++) motion.advance(.05f,false);
+        assertEquals(start+180,motion.yaw(),.01);
+        motion.toss(); motion.advance(.05f,false); motion.grab();
+        float grabbed=motion.yaw();
+        for(int i=0;i<30;i++) motion.advance(.05f,true);
+        assertEquals(grabbed,motion.yaw(),.01); assertEquals(0,motion.lift());
+        assertFalse(motion.takeLanding());
+    }
     @Test void turningHasBoundedHeadLagAndSettlesAfterRelease() {
         var motion = new MedalMotion();
         motion.drag(90, 30); motion.advance(.05f, true);
