@@ -216,7 +216,10 @@ public final class MasteryScreen extends Screen {
             TrophyEmblem.drawLocked(g, visuals, v, x + 44, y + 82, false);
             g.drawWordWrap(font, Component.translatable(MasteryClient.researchMode() ? "mastery.hint.scan" : "mastery.hint.classic"), dx, y + 70, dw, MasteryUi.INK); return;
         }
-        visuals.full(g, v, x + 59, y + 103, 88);
+        if (v.tier() > 0) {
+            TrophyMedal.draw(g, visuals, v, x + 59, y + 102, 87, -14, -6, 0, 0, false, 1);
+            g.drawCenteredString(font, Component.translatable("mastery.inspect.hint"), x + 59, y + 178, MasteryUi.MUTED);
+        } else visuals.full(g, v, x + 59, y + 103, 88);
         Component tier = v.tier() == 0 ? Component.translatable("mastery.discovered_short") : Component.translatable("mastery.tier", roman(v.tier()));
         g.drawString(font, tier, x + 59 - font.width(tier) / 2, y + 154, MasteryUi.tierColor(v.tier()), false);
         int stage = v.tier() > 0 ? 3 : v.actions() >= v.required() ? 2 : 1;
@@ -241,6 +244,10 @@ public final class MasteryScreen extends Screen {
     }
     public static String roman(int tier) { return org.bmp.fieldguidemastery.progress.TrophyTier.label(tier); }
     @Override public boolean mouseClicked(double mx, double my, int button) {
+        if (button == 0 && !board() && selected() != null && selected().tier() > 0
+                && mx >= x + 14 && mx < x + 104 && my >= y + 55 && my < y + 190) {
+            minecraft.setScreen(new TrophyInspectScreen(selected(), false, this)); return true;
+        }
         if (categoryOpen && (mx < x + w - 158 || mx > x + w - 10 || my < y + 50 || my > y + 90 + categorySlots * 17)) { categoryOpen = false; refresh(); return true; }
         return super.mouseClicked(mx, my, button);
     }

@@ -19,6 +19,7 @@ public final class MasteryClientEvents {
     private static void keys(RegisterKeyMappingsEvent event) { event.register(OPEN); }
     public static final KeyMapping OPEN = new KeyMapping("key.mastery.collection", GLFW.GLFW_KEY_M, "key.categories.fieldguidemastery");
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+        TrophyCelebration.tick();
         while (OPEN.consumeClick()) {
             if (Minecraft.getInstance().player != null) MasteryClient.request(MasteryAction.Action.OPEN, "");
         }
@@ -27,7 +28,7 @@ public final class MasteryClientEvents {
     @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre event) {
         var screen = event.getScreen();
         if (!(screen instanceof BookScreen || screen instanceof MasteryScreen || screen instanceof TrophyLevelsScreen
-                || screen instanceof TrophyComparisonScreen)) return;
+                || screen instanceof TrophyComparisonScreen || screen instanceof TrophyInspectScreen)) return;
         var focused = screen.getFocused();
         if (focused instanceof net.minecraft.client.gui.components.EditBox
                 || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextFieldWidget
@@ -61,6 +62,7 @@ public final class MasteryClientEvents {
         for (var child : event.getScreen().children()) if (child instanceof GuideMasteryButton button) button.update();
     }
     @SubscribeEvent public static void tooltip(ScreenEvent.Render.Post event) {
+        TrophyCelebration.render(event.getGuiGraphics(), event.getPartialTick());
         if (!(event.getScreen() instanceof FieldGuideEntryScreen screen)) return;
         for (var child : event.getScreen().children()) if (child instanceof GuideMasteryButton button
                 && button.visible && button.isMouseOver(event.getMouseX(), event.getMouseY())) {
@@ -68,5 +70,9 @@ public final class MasteryClientEvents {
             if (v != null && v.tier() > 0) event.getGuiGraphics().renderComponentTooltip(Minecraft.getInstance().font,
                     MasteryUi.tooltip(v), event.getMouseX(), event.getMouseY());
         }
+    }
+    @SubscribeEvent public static void award(RenderGuiEvent.Post event) {
+        if (Minecraft.getInstance().screen == null)
+            TrophyCelebration.render(event.getGuiGraphics(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
     }
 }

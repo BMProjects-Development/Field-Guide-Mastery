@@ -98,5 +98,15 @@
   "mastery.view_hint": "Click to view this player's trophy collection",
   "mastery.private": "This profile is private or its owner is offline.",
   "mastery.public_on": "Your trophy profile is public.",
-  "mastery.public_off": "Your trophy profile is private."
+  "mastery.public_off": "Your trophy profile is private.",
+  "mastery.award.upgrade": "Trophy upgraded!",
+  "mastery.inspect": "Inspect",
+  "mastery.award.first": "Trophy unlocked!",
+  "mastery.inspect.hint": "Click to inspect",
+  "mastery.inspect.back": "Back",
+  "mastery.inspect.reset": "Reset view",
+  "mastery.inspect.controls": "Drag to rotate · Scroll to zoom",
+  "mastery.inspect.earned": "Unlocked trophy",
+  "mastery.inspect.count.mob": "Kills: %s",
+  "mastery.inspect.count.plant": "Harvests: %s"
 }

@@ -19,6 +19,11 @@ class TrophyPacketsTest {
         roundTrip(TrophyChatPacket.CODEC, new TrophyChatPacket(UUID.randomUUID(), UUID.randomUUID(), "Игрок", mob));
         roundTrip(TrophyChatPacket.CODEC, new TrophyChatPacket(UUID.randomUUID(), UUID.randomUUID(), "Игрок", plant));
     }
+    @Test void earnedEventsPreserveBothMobAndPlantMedals() {
+        roundTrip(TrophyEarnedPacket.CODEC, new TrophyEarnedPacket(mob, true));
+        roundTrip(TrophyEarnedPacket.CODEC, new TrophyEarnedPacket(mob, false));
+        roundTrip(TrophyEarnedPacket.CODEC, new TrophyEarnedPacket(plant, true));
+    }
     @Test void comparisonsSupportEarnedUnresearchedAndMissingOwnTrophies() {
         roundTrip(TrophyComparePacket.CODEC, new TrophyComparePacket(UUID.randomUUID(), "Игрок", mob, mob));
         roundTrip(TrophyComparePacket.CODEC, new TrophyComparePacket(UUID.randomUUID(), "Игрок", plant, null));

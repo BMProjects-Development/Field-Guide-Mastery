@@ -45,6 +45,8 @@ public final class TrophyLevelsScreen extends Screen {
         previous = addRenderableWidget(new InkButton(x + 5, y + 60, 18, 17, Component.literal("‹"), () -> { page--; refresh(); }));
         next = addRenderableWidget(new InkButton(x + w - 23, y + 60, 18, 17, Component.literal("›"), () -> { page++; refresh(); }));
         refresh();
+        addRenderableWidget(new InkButton(x + 26, y + 184, 84, 17, Component.translatable("mastery.inspect"),
+                () -> minecraft.setScreen(new TrophyInspectScreen(preview(selected), selected > entry.tier(), this))));
     }
     private void refresh() {
         if (rules() == null) return;

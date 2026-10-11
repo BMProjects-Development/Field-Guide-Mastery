@@ -107,6 +107,7 @@ public final class MasteryServer {
         if (entry.researched()) return;
         entry.discovered = true; entry.researchedAt = Math.max(1, System.currentTimeMillis());
         changed(player, def.id());
+        celebrate(player, def.id(), entry, true);
     }
     /** Invoked only after the original scan verifier succeeds. */
     public static boolean scan(ServerPlayer player, ResourceLocation id, String variant,
@@ -161,6 +162,7 @@ public final class MasteryServer {
                         Component.translatable(GuideCatalog.find(id).nameKey()), MasteryConfig.PRACTICE.get()), 1, true);
             }
             if (entry.tier(thresholds) > oldTier) {
+                celebrate(player, id, entry, false);
                 notify(player, id, Component.translatable("mastery.level_up",
                         Component.translatable(GuideCatalog.find(id).nameKey()), TrophyTier.label(entry.tier(thresholds))), entry.tier(thresholds), false);
             }
@@ -231,8 +233,13 @@ public final class MasteryServer {
         if (!guide.isUnlocked(id)) return;
         entry.researchedAt = Math.max(1, System.currentTimeMillis());
         changed(player, id); store.save(player.getUUID());
+        celebrate(player, id, entry, true);
         notify(player, id, Component.translatable("mastery.completed",
                 Component.translatable(GuideCatalog.find(id).nameKey())), entry.tier(thresholds), false);
+    }
+    private static void celebrate(ServerPlayer player, ResourceLocation id, EntryProgress entry, boolean first) {
+        if (player.connection.hasChannel(TrophyEarnedPacket.TYPE))
+            PacketDistributor.sendToPlayer(player, new TrophyEarnedPacket(view(player, id, entry), first));
     }
     private static void notify(ServerPlayer player, ResourceLocation id, MutableComponent body, int tier, boolean research) {
         int color = TrophyTier.color(tier);

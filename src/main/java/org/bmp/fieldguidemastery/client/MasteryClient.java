@@ -58,7 +58,7 @@ public final class MasteryClient {
             researchUpdated = mc.level == null ? 0 : mc.level.getGameTime();
         }
         if (packet.open()) {
-            var parent = own && packet.selected().isBlank() && (mc.screen instanceof MasteryScreen || mc.screen instanceof TrophyLevelsScreen)
+            var parent = own && packet.selected().isBlank() && (mc.screen instanceof MasteryScreen || mc.screen instanceof TrophyLevelsScreen || mc.screen instanceof TrophyInspectScreen)
                     ? null : mc.screen;
             mc.setScreen(new MasteryScreen(packet.owner(), packet.ownerName(), packet.selected(), parent));
         }
@@ -87,6 +87,7 @@ public final class MasteryClient {
         PacketDistributor.sendToServer(new MasteryAction(action, entry));
     }
     public static void clear() {
+        TrophyCelebration.clear();
         TrophyChat.clear();
         OWN.clear(); PROFILES.clear(); active = ""; remaining = duration = 0; researchUpdated = 0;
         CATALOG.clear(); CATEGORIES.clear(); PENDING_CATALOG.clear(); PENDING_CATEGORIES.clear(); rules = null;
