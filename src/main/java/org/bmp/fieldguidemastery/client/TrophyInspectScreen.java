@@ -84,7 +84,7 @@ public final class TrophyInspectScreen extends Screen {
         if(activeVoice!=null) minecraft.getSoundManager().stop(activeVoice);
         activeVoice=SimpleSoundInstance.forUI(visuals.sound(entry),.95f+ minecraft.level.random.nextFloat()*.1f,.4f);
         minecraft.getSoundManager().play(activeVoice);
-        effects.burst((float)mx,(float)my,MasteryUi.tierColor(entry.tier()),entry.plant());
+        effects.burst((float)mx,(float)my,MasteryUi.medalColor(entry),entry.plant());
     }
     @Override public boolean mouseClicked(double mx, double my, int button) {
         if (button == 0 && canvas(mx, my)) {
@@ -127,13 +127,13 @@ public final class TrophyInspectScreen extends Screen {
         coinSession.advance(seconds);
         if(motion.takeLanding()) {
             metalSound(.8f);
-            effects.burst(x+centerX,y+146,MasteryUi.tierColor(entry.tier()),false);
+            effects.burst(x+centerX,y+146,MasteryUi.medalColor(entry),false);
         }
         MasteryUi.panel(g,x,y,w,h);
         g.fill(x+7,y+30,x+displayW,y+h-35,0xFF302D29);
         int inset=Math.round(motion.lift()*14), shadowAlpha=Math.round(18*(1-motion.lift()*.4f));
         for (int i = 0; i < 7; i++) g.fill(x+18+i*3+inset,y+h-53-i/2,x+displayW-18-i*3-inset,y+h-47+i/2,shadowAlpha<<24);
-        int c = locked ? MasteryUi.MUTED : MasteryUi.tierColor(entry.tier());
+        int c = locked ? MasteryUi.MUTED : MasteryUi.medalColor(entry);
         String name = font.plainSubstrByWidth(entry.displayName().getString(), w-106);
         g.drawString(font,name,x+64,y+11,MasteryUi.INK,false);
         // Keep the model inside its display case even at maximum zoom and oblique angles.
@@ -150,8 +150,8 @@ public final class TrophyInspectScreen extends Screen {
         g.drawWordWrap(font,Component.translatable("mastery.tier",MasteryScreen.roman(entry.tier())),tx,y+61,tw,c);
         g.drawWordWrap(font,Component.translatable(locked ? "mastery.level.locked" : "mastery.inspect.earned"),tx,y+79,tw,MasteryUi.MUTED);
         if (entry.milestone() != null) {
-            MasteryUi.paragraph(g, Component.translatable("mastery.medal.requirement", entry.milestone().count(), MasteryScreen.roman(entry.milestone().tier())), tx, y+102, tw, 3, MasteryUi.INK);
-            MasteryUi.paragraph(g, MasteryUi.next(entry), tx, y+143, tw, 2, MasteryUi.MUTED);
+            MasteryUi.paragraph(g, entry.collectionRequirement(), tx, y+102, tw, 5, MasteryUi.INK);
+            MasteryUi.paragraph(g, MasteryUi.next(entry), tx, y+164, tw, 2, MasteryUi.MUTED);
         } else if (locked && MasteryClient.rules() != null) {
             g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.level.require.plant" : "mastery.level.require.mob",
                     MasteryClient.rules().required(entry.tier())),tx,y+102,tw,MasteryUi.INK);

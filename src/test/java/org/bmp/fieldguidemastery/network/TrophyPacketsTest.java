@@ -73,6 +73,16 @@ class TrophyPacketsTest {
         roundTrip(MasteryCatalog.CODEC, new MasteryCatalog(true, true, new TrophyRules(3, List.of(10,25), .05,.04),
                 List.of(new MasteryCatalog.CategoryView("medals", "mastery.category.medals", 0, "fieldguidemastery:textures/gui/icons/trophy.png")), List.of(def)));
     }
+    @Test void categoryMedalsKeepTheirScopeNameIconAndGoalAcrossPackets() {
+        var goal = new org.bmp.fieldguidemastery.progress.CollectionMilestones.Milestone("pack:creatures/animals",2,37);
+        var def = new TrophyDefinition(goal.id(), "pack:textures/gui/animals.png", "category.pack.animals", true,
+                List.of(org.bmp.fieldguidemastery.progress.CollectionMilestones.CATEGORY, goal.category()));
+        var earned = new EntryView(def.id(), def.target(), def.nameKey(), true, 37, 456, 2, 37, 37, 0, 0, true);
+        roundTrip(TrophyEarnedPacket.CODEC, new TrophyEarnedPacket(earned,true));
+        roundTrip(TrophyChatPacket.CODEC, new TrophyChatPacket(UUID.randomUUID(),UUID.randomUUID(),"Игрок",earned));
+        roundTrip(MasteryCatalog.CODEC, new MasteryCatalog(true,true,new TrophyRules(3,List.of(10),.05,.04),List.of(),List.of(def)));
+        assertEquals(goal, def.undiscovered(3).milestone());
+    }
     private static <T> void roundTrip(StreamCodec<FriendlyByteBuf, T> codec, T value) {
         var buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {

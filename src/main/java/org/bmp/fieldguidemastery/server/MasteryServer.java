@@ -37,7 +37,8 @@ public final class MasteryServer {
     private static int[] thresholds = {10, 25, 50, 100, 250, 500};
     private static List<CollectionMilestones.Milestone> collectionMedals = List.of();
     private static Map<ResourceLocation, CollectionMilestones.Milestone> collectionGoals = Map.of();
-    private static final Map<UUID, int[]> COLLECTION_COUNTS = new HashMap<>();
+    private static Map<String, List<String>> collectionCatalog = Map.of();
+    private static final Map<UUID, Map<String, List<Integer>>> COLLECTION_COUNTS = new HashMap<>();
 
     public static void start(MinecraftServer server) {
         stop();
@@ -50,7 +51,7 @@ public final class MasteryServer {
         if (store != null) store.saveAll();
         store = null; RESEARCH.clear(); REQUESTS.clear(); SHARES.clear(); PENDING_JOINS.clear();
         DYING.clear(); GuideCatalog.clear(); permittedUnlock = null; permittedPlayer = null; tick = 0;
-        collectionMedals = List.of(); collectionGoals = Map.of(); COLLECTION_COUNTS.clear();
+        collectionMedals = List.of(); collectionGoals = Map.of(); collectionCatalog = Map.of(); COLLECTION_COUNTS.clear();
     }
     public static void reload() { rebuild = true; }
     public static void join(ServerPlayer player) { PENDING_JOINS.add(player.getUUID()); }
@@ -69,11 +70,13 @@ public final class MasteryServer {
             GuideCatalog.rebuild();
             try { thresholds = EntryProgress.validateThresholds(MasteryConfig.THRESHOLDS.get()); }
             catch (IllegalArgumentException e) { LogUtils.getLogger().error("Invalid trophy thresholds; using previous valid values", e); }
-            collectionMedals = CollectionMilestones.generate(GuideCatalog.all().size(), thresholds.length + 1);
+            Map<String, List<String>> memberships = new LinkedHashMap<>();
+            for (var def : GuideCatalog.all()) memberships.put(def.id().toString(), def.categories());
+            collectionCatalog = CollectionMilestones.group(memberships);
+            collectionMedals = CollectionMilestones.generate(collectionCatalog, thresholds.length + 1);
             Map<ResourceLocation, CollectionMilestones.Milestone> goals = new LinkedHashMap<>();
             for (var goal : collectionMedals) goals.put(ResourceLocation.parse(goal.id()), goal);
             collectionGoals = Map.copyOf(goals); COLLECTION_COUNTS.clear();
-            CollectionAdvancements.rebuild(server, collectionMedals);
             rebuild = false;
             for (ServerPlayer p : server.getPlayerList().getPlayers()) { refreshCollection(p, false); sync(p, p, false, ""); }
         }
@@ -100,32 +103,39 @@ public final class MasteryServer {
         EntryProgress p=progress(player,id);
         return p==null || !p.researched() ? null : view(player,id,p);
     }
-    private static int[] collectionCounts(ServerPlayer player) {
-        return CollectionMilestones.count(GuideCatalog.all().stream().map(d -> d.id().toString()).toList(), data(player).entries, thresholds);
+    private static Map<String, List<Integer>> collectionCounts(ServerPlayer player) {
+        return CollectionMilestones.countByScope(collectionCatalog, data(player).entries, thresholds);
     }
-    private static EntryView collectionView(ServerPlayer player, CollectionMilestones.Milestone goal, int[] counts) {
+    private static TrophyDefinition collectionDefinition(CollectionMilestones.Milestone goal) {
+        var category = goal.category().isEmpty() ? null : ServerFieldGuideManager.getInstance().getCategories().get(ResourceLocation.parse(goal.category()));
+        return new TrophyDefinition(goal.id(), category == null ? "fieldguidemastery:collection_cup" : category.getIcon().toString(),
+                category == null ? "mastery.medal.name" : category.getTranslationKey(), true,
+                goal.category().isEmpty() ? List.of(CollectionMilestones.CATEGORY) : List.of(CollectionMilestones.CATEGORY, goal.category()));
+    }
+    private static EntryView collectionView(ServerPlayer player, CollectionMilestones.Milestone goal, Map<String, List<Integer>> counts) {
         EntryProgress earned = data(player).entries.get(goal.id());
         boolean unlocked = earned != null && earned.researched();
-        long count = unlocked ? Math.max(counts[goal.tier()], earned.actions) : counts[goal.tier()];
-        return new EntryView(goal.id(), "fieldguidemastery:collection_cup", "mastery.medal.name", true, count,
+        int current = counts.get(goal.category()).get(goal.tier());
+        long count = unlocked ? Math.max(current, earned.actions) : current;
+        var def = collectionDefinition(goal);
+        return new EntryView(goal.id(), def.target(), def.nameKey(), true, count,
                 unlocked ? earned.researchedAt : 0, unlocked ? goal.tier() : 0, goal.count(), goal.count(), 0, 0, true);
     }
     private static void refreshCollection(ServerPlayer player, boolean announce) {
         if (!store.writable(player.getUUID())) return;
-        int[] counts = collectionCounts(player);
-        if (Arrays.equals(COLLECTION_COUNTS.get(player.getUUID()), counts)) return;
+        var counts = collectionCounts(player);
+        if (counts.equals(COLLECTION_COUNTS.get(player.getUUID()))) return;
         COLLECTION_COUNTS.put(player.getUUID(), counts);
-        CollectionAdvancements.root(player);
         List<EntryView> views = new ArrayList<>();
         for (var goal : collectionMedals) {
             var earned = data(player).entries.get(goal.id());
-            if (counts[goal.tier()] >= goal.count() && (earned == null || !earned.researched())) {
-                earned = new EntryProgress(); earned.discovered = true; earned.researchedAt = Math.max(1, System.currentTimeMillis()); earned.actions = counts[goal.tier()];
+            int current = counts.get(goal.category()).get(goal.tier());
+            if (current >= goal.count() && (earned == null || !earned.researched())) {
+                earned = new EntryProgress(); earned.discovered = true; earned.researchedAt = Math.max(1, System.currentTimeMillis()); earned.actions = current;
                 data(player).entries.put(goal.id(), earned); store.changed(player.getUUID());
                 if (announce && player.connection.hasChannel(TrophyEarnedPacket.TYPE))
                     PacketDistributor.sendToPlayer(player, new TrophyEarnedPacket(collectionView(player, goal, counts), true));
             }
-            if (earned != null && earned.researched()) CollectionAdvancements.award(player, goal);
             views.add(collectionView(player, goal, counts));
         }
         for (int i = 0; i < views.size(); i += 64) send(player, player, false, false, "", List.copyOf(views.subList(i, Math.min(i + 64, views.size()))));
@@ -319,7 +329,7 @@ public final class MasteryServer {
         }
         SHARES.put(player.getUUID(), tick);
         EntryView trophy = view(player, canonical, entry);
-        int color = TrophyTier.color(trophy.tier());
+        int color = trophy.color();
         if (action == MasteryAction.Action.SHARE) {
             TrophyChatPacket packet = new TrophyChatPacket(UUID.randomUUID(), player.getUUID(),
                     player.getGameProfile().getName(), trophy);
@@ -409,7 +419,7 @@ public final class MasteryServer {
             EntryView view = view(owner, id, e.getValue());
             if (view != null) views.add(view);
         }
-        int[] counts = collectionCounts(owner);
+        var counts = collectionCounts(owner);
         for (var goal : collectionMedals) views.add(collectionView(owner, goal, counts));
         views.sort(Comparator.comparing(EntryView::id));
         for (int i = 0; i < Math.max(1, views.size()); i += 64) {
@@ -422,7 +432,7 @@ public final class MasteryServer {
         if (!receiver.connection.hasChannel(MasteryCatalog.TYPE)) return;
         List<TrophyDefinition> entries = new ArrayList<>(GuideCatalog.all().stream().sorted(Comparator.comparing(d -> d.id().toString()))
                 .map(d -> new TrophyDefinition(d.id().toString(), d.target().toString(), d.nameKey(), d.plant(), d.categories())).toList());
-        for (var goal : collectionMedals) entries.add(new TrophyDefinition(goal.id(), "fieldguidemastery:collection_cup", "mastery.medal.name", true, List.of(CollectionMilestones.CATEGORY)));
+        for (var goal : collectionMedals) entries.add(collectionDefinition(goal));
         Set<String> used = new HashSet<>(); entries.forEach(d -> used.addAll(d.categories()));
         var categories = new ArrayList<>(ServerFieldGuideManager.getInstance().getCategories().values().stream()
                 .filter(c -> used.contains(c.getId().toString()))

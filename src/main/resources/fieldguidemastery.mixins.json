@@ -4,8 +4,6 @@
   "package": "org.bmp.fieldguidemastery.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "AdvancementManagerAccessor",
-    "PlayerAdvancementsAccessor",
     "ScanUnlockMixin",
     "GuideProgressMixin",
     "LivingEntityMixin"

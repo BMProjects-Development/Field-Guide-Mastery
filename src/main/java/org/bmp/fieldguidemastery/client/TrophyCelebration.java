@@ -35,7 +35,7 @@ public final class TrophyCelebration {
         float fade = Math.min(1, Math.min(time/4, (44-time)/8));
         if (fade <= 0) return;
         int cx = g.guiWidth()/2, cy = g.guiHeight()/2-17;
-        int color = MasteryUi.tierColor(active.tier());
+        int color = MasteryUi.medalColor(active);
         g.pose().pushPose(); g.pose().translate(0,0,500);
         try {
             // Soft halo and outward sparks use the trophy's metal color.
@@ -55,7 +55,7 @@ public final class TrophyCelebration {
             Component heading=Component.translatable(first ? "mastery.award.first" : "mastery.award.upgrade");
             Component name=active.milestone() == null ? active.displayName().append(" · ").append(MasteryScreen.roman(active.tier())) : active.displayName();
             g.drawCenteredString(font,heading,cx,cy+47,(int)(fade*255)<<24 | 0xF0E3C5);
-            g.drawCenteredString(font,name,cx,cy+60,(int)(fade*255)<<24 | color & 0xFFFFFF);
+            g.drawCenteredString(font,MasteryUi.fit(font,name.getString(),g.guiWidth()-24),cx,cy+60,(int)(fade*255)<<24 | color & 0xFFFFFF);
             g.pose().popPose();
         } finally { g.pose().popPose(); }
     }

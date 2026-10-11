@@ -182,6 +182,10 @@
   "mastery.coin.result": "Result: %s",
   "mastery.coin.settling": "The medal is settling…",
   "mastery.category.medals": "Collector medals",
+  "mastery.filter.medals": "Medals",
+  "mastery.medal.global": "Whole collection",
+  "mastery.medal.category_name": "%3$s · %1$s trophies · Rank %2$s",
+  "mastery.medal.category_requirement": "Collect %1$s different trophies of rank %2$s or higher in %3$s.",
   "mastery.stats.medals": "Medals",
   "mastery.medal.short": "%1$s trophies · %2$s",
   "mastery.medal.goals": "Collection goals",
@@ -191,8 +195,7 @@
   "mastery.medal.progress": "Trophies: %1$s / %2$s",
   "mastery.medal.earned": "Medal earned",
   "mastery.medal.locked": "Collection goal",
-  "mastery.medal.category_hint": "Different trophies · Required rank or higher",
+  "mastery.medal.category_hint": "Choose a category on the right to see its medals",
   "mastery.medal.automatic": "Awarded automatically. Goals match this modpack.",
-  "mastery.advancement.root": "Field Guide Mastery",
-  "mastery.advancement.description": "Collect trophies and earn collector medals."
+  "mastery.medal.design_hint": "Symbol: category. Number and frame: collection goal."
 }

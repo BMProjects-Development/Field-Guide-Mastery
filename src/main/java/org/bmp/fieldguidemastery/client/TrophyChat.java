@@ -24,7 +24,7 @@ public final class TrophyChat {
         mc.gui.getChat().addMessage(message);
     }
     private static Style link(TrophyChatPacket p) {
-        return Style.EMPTY.withColor(MasteryUi.tierColor(p.entry().tier()) & 0xFFFFFF)
+        return Style.EMPTY.withColor(MasteryUi.medalColor(p.entry()) & 0xFFFFFF)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/mastery view " + p.owner() + " " + p.entry().id()))
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("mastery.view_hint")));
     }
@@ -63,7 +63,7 @@ public final class TrophyChat {
                 g.fill(0, top, cw, top + 32, ((int) (alpha * 190) << 24) | 0x211D18);
                 TrophyEmblem.draw(g, visuals, p.entry(), 1, top + 1, false, alpha);
                 if (cw > 70) {
-                    int color = ((int) (alpha * 255) << 24) | (MasteryUi.tierColor(p.entry().tier()) & 0xFFFFFF);
+                    int color = ((int) (alpha * 255) << 24) | (MasteryUi.medalColor(p.entry()) & 0xFFFFFF);
                     String name = p.entry().displayName().getString() + (p.entry().milestone() == null ? " · " + MasteryScreen.roman(p.entry().tier()) : "");
                     g.drawString(mc.font, mc.font.plainSubstrByWidth(name, cw - 40), 37, top + 4, color, false);
                     Component count = Component.translatable(p.entry().milestone() != null ? "mastery.medal.collected" : p.entry().plant() ? "mastery.total.plant" : "mastery.total.mob", p.entry().actions());

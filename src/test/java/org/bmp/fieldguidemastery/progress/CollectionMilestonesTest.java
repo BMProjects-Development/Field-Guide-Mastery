@@ -39,4 +39,37 @@ class CollectionMilestonesTest {
                 List.of("cow", "cow", "zombie", "flower", "scanned", "unknown", medal), progress, new int[]{10, 25, 50}));
         assertArrayEquals(new int[]{0, 1, 1, 1, 1}, CollectionMilestones.count(List.of("flower"), progress, new int[]{10, 25, 50}));
     }
+    @Test void categoryGoalsUseTheirOwnObtainableContentAndStableNamespacedIdentity() {
+        var groups = CollectionMilestones.group(Map.of("cow", List.of("guide:animals", "guide:animals", "pack:life/passive"),
+                "sheep", List.of("guide:animals"), "zombie", List.of("guide:monsters"),
+                new CollectionMilestones.Milestone(1, 10).id(), List.of("guide:animals")));
+        assertEquals(3, groups.get("").size()); assertEquals(2, groups.get("guide:animals").size());
+        assertEquals(List.of("zombie"), groups.get("guide:monsters"));
+        var goals = CollectionMilestones.generate(groups, 3);
+        assertEquals(12, goals.size());
+        assertTrue(goals.contains(new CollectionMilestones.Milestone("guide:animals", 1, 2)));
+        assertTrue(goals.contains(new CollectionMilestones.Milestone("pack:life/passive", 3, 1)));
+        for (var goal : goals) assertEquals(goal, CollectionMilestones.parse(goal.id()));
+        assertEquals("fieldguidemastery:collection/1/10", new CollectionMilestones.Milestone(1, 10).id());
+        assertEquals(12, goals.stream().map(CollectionMilestones.Milestone::id).distinct().count());
+    }
+    @Test void categoryCountsOverlapWithoutDuplicatingTheGlobalCollectionOrCountingOtherSpecies() {
+        var groups = CollectionMilestones.group(Map.of("cow", List.of("guide:animals", "pack:life/passive"),
+                "sheep", List.of("guide:animals"), "zombie", List.of("guide:monsters")));
+        var progress = Map.of("cow", earned(25), "sheep", earned(0), "zombie", earned(10), "removed", earned(100));
+        var counts = CollectionMilestones.countByScope(groups, progress, new int[]{10,25});
+        assertEquals(List.of(0,3,2,1), counts.get(""));
+        assertEquals(List.of(0,2,1,1), counts.get("guide:animals"));
+        assertEquals(List.of(0,1,1,0), counts.get("guide:monsters"));
+        assertEquals(counts, CollectionMilestones.countByScope(groups, progress, new int[]{10,25}), "Cache equality must compare counters, not array identities");
+    }
+    @Test void medalAppearanceVariesByCountAndCategoryIndependentlyOfRequiredTrophyRank() {
+        var ten = new CollectionMilestones.Milestone("guide:animals",1,10);
+        var fifty = new CollectionMilestones.Milestone("guide:animals",1,50);
+        var tenHighRank = new CollectionMilestones.Milestone("guide:animals",7,10);
+        assertNotEquals(ten.metalColor(), fifty.metalColor()); assertTrue(ten.grade() < fifty.grade());
+        assertEquals(ten.metalColor(), tenHighRank.metalColor());
+        assertEquals(ten.enamelColor(), tenHighRank.enamelColor());
+        assertNotEquals(ten.enamelColor(), new CollectionMilestones.Milestone("guide:monsters",1,10).enamelColor());
+    }
 }

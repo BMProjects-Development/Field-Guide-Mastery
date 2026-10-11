@@ -40,6 +40,18 @@ class ProgressStoreTest {
         assertFalse(CollectionMilestones.generate(80, 7).stream().anyMatch(g -> g.id().equals(medal)));
         assertTrue(CollectionMilestones.generate(200, 7).stream().anyMatch(g -> g.count() == 200));
     }
+    @Test void equalGoalsInDifferentCategoriesKeepIndependentOwnership() {
+        UUID player = UUID.randomUUID();
+        String animals = new CollectionMilestones.Milestone("guide:animals", 2, 10).id();
+        String monsters = new CollectionMilestones.Milestone("guide:monsters", 2, 10).id();
+        var store = new ProgressStore(directory);
+        var p = new EntryProgress(); p.researchedAt = 789; p.discovered = true; p.actions = 10;
+        store.get(player).entries.put(animals, p); store.changed(player); store.saveAll();
+        var restored = new ProgressStore(directory).get(player);
+        assertTrue(restored.entries.get(animals).researched());
+        assertEquals(789, restored.entries.get(animals).researchedAt);
+        assertFalse(restored.entries.containsKey(monsters));
+    }
     @Test void futureSchemaIsProtected() throws Exception {
         UUID player = UUID.randomUUID(); Path file = directory.resolve(player + ".json");
         Files.writeString(file, "{\"schemaVersion\":2,\"entries\":{}}");

@@ -49,7 +49,7 @@ public final class TrophyComparisonScreen extends Screen {
             return;
         }
         TrophyEmblem.draw(g, visuals, v, left + (cw - 30) / 2, y + 70, false);
-        int color = MasteryUi.tierColor(v.tier());
+        int color = MasteryUi.medalColor(v);
         g.drawString(font, Component.translatable("mastery.tier", MasteryScreen.roman(v.tier())), left, y + 110, color, false);
         MasteryUi.text(g, Component.translatable(v.milestone() != null ? "mastery.medal.collected" : v.plant() ? "mastery.total.plant" : "mastery.total.mob", v.actions()), left, y + 128, cw, MasteryUi.INK);
         if (!v.plant()) {

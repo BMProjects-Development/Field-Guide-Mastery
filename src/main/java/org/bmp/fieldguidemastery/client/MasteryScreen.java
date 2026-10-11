@@ -12,7 +12,7 @@ import org.bmp.fieldguidemastery.progress.CollectionMilestones;
 import java.util.*;
 
 public final class MasteryScreen extends Screen {
-    private enum Filter { ALL, TROPHIES, RESEARCH }
+    private enum Filter { ALL, TROPHIES, RESEARCH, MEDALS }
     private final UUID owner;
     private final String ownerName;
     private final Screen parent;
@@ -44,11 +44,12 @@ public final class MasteryScreen extends Screen {
     private List<EntryView> buildEntries() {
         String needle = query.strip().toLowerCase(Locale.ROOT);
         return MasteryClient.collection(owner).stream().filter(v -> MasteryClient.inCategory(v.id(), category))
-                .filter(v -> !category.isEmpty() || achievements || v.milestone() == null)
-                .filter(v -> achievements || filter == Filter.ALL || (filter == Filter.TROPHIES ? v.tier() > 0
+                .filter(v -> achievements || category.equals(CollectionMilestones.CATEGORY) || (filter == Filter.MEDALS ? v.milestone() != null : v.milestone() == null))
+                .filter(v -> achievements || category.equals(CollectionMilestones.CATEGORY) || filter == Filter.ALL || filter == Filter.MEDALS || (filter == Filter.TROPHIES ? v.tier() > 0
                         : v.milestone() == null && v.tier() == 0 && MasteryClient.entries(owner).containsKey(v.id())))
                 .filter(v -> v.displayName().getString().toLowerCase(Locale.ROOT).contains(needle))
                 .sorted(Comparator.<EntryView>comparingInt(v -> v.tier() > 0 ? 0 : MasteryClient.entries(owner).containsKey(v.id()) ? 1 : 2)
+                        .thenComparing(v -> v.milestone() == null ? "" : v.collectionScope().getString())
                         .thenComparingInt(v -> v.milestone() == null ? 0 : v.milestone().tier())
                         .thenComparingLong(v -> v.milestone() == null ? 0 : v.milestone().count())
                         .thenComparing(v -> v.displayName().getString())).toList();
@@ -71,7 +72,7 @@ public final class MasteryScreen extends Screen {
         trophiesTab = addRenderableWidget(new InkButton(x + 8, y + 30, 63, 17, Component.translatable("mastery.tab.trophies"), () -> selectTab(false)));
         achievementsTab = addRenderableWidget(new InkButton(x + 76, y + 30, 94, 17, Component.translatable("mastery.tab.achievements"), () -> selectTab(true)));
         filters.clear();
-        int[] widths = {40, 64, 68}; int tx = x + 12;
+        int[] widths = {36, 62, 75, 59}; int tx = x + 12;
         for (Filter value : Filter.values()) {
             filters.add(addRenderableWidget(new InkButton(tx, y + 80, widths[value.ordinal()], 18,
                     Component.translatable("mastery.filter." + value.name().toLowerCase(Locale.ROOT)), () -> { filter = value; page = 0; refresh(); })));
@@ -119,7 +120,12 @@ public final class MasteryScreen extends Screen {
             final int slot = i;
             categoryButtons.add(addRenderableWidget(new GuideCategoryButton(x + w - 27, y + 32 + i * 26, () -> {
                 var list = categories(); int n = categoryPage * categorySlots + slot;
-                if (n < list.size()) { category = list.get(n).id(); page = 0; filter = Filter.ALL; refresh(); }
+                if (n < list.size()) {
+                    boolean medals = category.equals(CollectionMilestones.CATEGORY) || filter == Filter.MEDALS;
+                    category = list.get(n).id(); page = 0;
+                    filter = medals && !category.equals(CollectionMilestones.CATEGORY) ? Filter.MEDALS : Filter.ALL;
+                    refresh();
+                }
             })));
         }
         int cy = y + h - 22;
@@ -218,9 +224,13 @@ public final class MasteryScreen extends Screen {
         var list = filtered(); int index = page * statRows.size() + slot; if (index >= list.size()) return;
         EntryView v = list.get(index); int ry = y + 142 + slot * 22;
         if (lit) g.fill(x + 12, ry, x + bw - 12, ry + 20, MasteryUi.HOVER);
-        int color = MasteryUi.tierColor(v.tier()); g.fill(x + 13, ry + 5, x + 16, ry + 10, color);
+        int color = v.tier() == 0 ? MasteryUi.MUTED : MasteryUi.medalColor(v); g.fill(x + 13, ry + 5, x + 16, ry + 10, color);
         Component name = v.milestone() == null ? v.displayName() : Component.translatable("mastery.medal.short", v.milestone().count(), roman(v.milestone().tier()));
-        MasteryUi.text(g, name, x + 21, ry + 5, bw - 184, MasteryUi.INK);
+        if (v.milestone() != null && !v.milestone().category().isEmpty()) {
+            visuals.head(g, v, x + 20, ry + 2, 16);
+            name = Component.literal(v.milestone().count() + " · " + roman(v.milestone().tier()));
+            MasteryUi.text(g, name, x + 40, ry + 5, bw - 203, MasteryUi.INK);
+        } else MasteryUi.text(g, name, x + 21, ry + 5, bw - 184, MasteryUi.INK);
         long max = v.milestone() != null ? v.required() : MasteryClient.rules() == null ? 0 : MasteryClient.rules().levels();
         long value = v.milestone() != null ? Math.min(v.actions(), max) : v.tier();
         MasteryUi.text(g, Component.literal(value + " / " + max), x + bw - 151, ry + 4, 43, MasteryUi.INK);
@@ -234,9 +244,9 @@ public final class MasteryScreen extends Screen {
             var goal = v.milestone();
             MasteryUi.text(g, Component.translatable("mastery.tier", roman(goal.tier())), x + 20, y + 154, 82, MasteryUi.tierColor(goal.tier()));
             MasteryUi.text(g, MasteryUi.stage(v), dx, y + 62, dw, MasteryUi.ACCENT);
-            MasteryUi.paragraph(g, Component.translatable("mastery.medal.requirement", goal.count(), roman(goal.tier())), dx, y + 82, dw, 3, MasteryUi.INK);
-            MasteryUi.progress(g, dx, y + 124, dw, Math.min(1, v.actions() / (float) goal.count()), MasteryUi.ACCENT);
-            MasteryUi.paragraph(g, MasteryUi.next(v), dx, y + 137, dw, 2, MasteryUi.MUTED);
+            MasteryUi.paragraph(g, v.collectionRequirement(), dx, y + 82, dw, 4, MasteryUi.INK);
+            MasteryUi.progress(g, dx, y + 134, dw, Math.min(1, v.actions() / (float) goal.count()), MasteryUi.ACCENT);
+            MasteryUi.paragraph(g, MasteryUi.next(v), dx, y + 147, dw, 2, MasteryUi.MUTED);
             return;
         }
         if (!MasteryClient.entries(owner).containsKey(v.id())) {

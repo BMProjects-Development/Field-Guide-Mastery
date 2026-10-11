@@ -182,6 +182,10 @@
   "mastery.coin.result": "Выпало: %s",
   "mastery.coin.settling": "Медаль успокаивается…",
   "mastery.category.medals": "Медали коллекционера",
+  "mastery.filter.medals": "Медали",
+  "mastery.medal.global": "Вся коллекция",
+  "mastery.medal.category_name": "%3$s · %1$s трофеев · Уровень %2$s",
+  "mastery.medal.category_requirement": "Собери %1$s разных трофеев уровня %2$s или выше в категории «%3$s».",
   "mastery.stats.medals": "Медали",
   "mastery.medal.short": "%1$s трофеев · %2$s",
   "mastery.medal.goals": "Цели коллекции",
@@ -191,8 +195,7 @@
   "mastery.medal.progress": "Трофеи: %1$s / %2$s",
   "mastery.medal.earned": "Медаль получена",
   "mastery.medal.locked": "Цель коллекции",
-  "mastery.medal.category_hint": "Разные трофеи · Нужный уровень или выше",
+  "mastery.medal.category_hint": "Выбери категорию справа, чтобы увидеть её медали",
   "mastery.medal.automatic": "Награды выдаются автоматически. Цели зависят от сборки.",
-  "mastery.advancement.root": "Field Guide Mastery",
-  "mastery.advancement.description": "Собирай трофеи и получай медали коллекционера."
+  "mastery.medal.design_hint": "Значок — категория; число и оправа — рубеж сбора."
 }

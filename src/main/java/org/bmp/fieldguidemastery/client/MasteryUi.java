@@ -50,6 +50,7 @@ public final class MasteryUi {
         g.fill(x, y, x + Math.round(width * Math.clamp(amount, 0, 1)), y + 4, color);
     }
     public static int tierColor(int tier) { return 0xFF000000 | org.bmp.fieldguidemastery.progress.TrophyTier.color(tier); }
+    public static int medalColor(EntryView entry) { return 0xFF000000 | entry.color(); }
     public static String percent(double amount) { return String.format(Locale.ROOT, "%.1f", amount * 100); }
     public static boolean studying(EntryView v) { return v != null && v.id().equals(MasteryClient.activeResearch()); }
     public static Component stage(EntryView v) {
@@ -73,11 +74,12 @@ public final class MasteryUi {
     }
     public static List<Component> tooltip(EntryView v, boolean expanded) {
         List<Component> lines = new ArrayList<>();
-        lines.add(v.displayName().withStyle(s -> s.withColor(tierColor(v.tier()) & 0xFFFFFF)));
+        lines.add(v.displayName().withStyle(s -> s.withColor(medalColor(v) & 0xFFFFFF)));
         lines.add(stage(v));
         if (v.milestone() != null) {
-            lines.add(Component.translatable("mastery.medal.requirement", v.milestone().count(), MasteryScreen.roman(v.milestone().tier())));
+            lines.add(v.collectionRequirement());
             lines.add(next(v));
+            if (expanded) lines.add(Component.translatable("mastery.medal.design_hint").withStyle(ChatFormatting.GRAY));
             lines.add(Component.translatable("mastery.open_card").withStyle(ChatFormatting.DARK_GRAY));
             return lines;
         }

@@ -9,9 +9,23 @@ public record EntryView(String id, String target, String nameKey, boolean plant,
     }
     public net.minecraft.network.chat.MutableComponent displayName() {
         var goal = milestone();
-        return goal == null ? net.minecraft.network.chat.Component.translatable(nameKey)
-                : net.minecraft.network.chat.Component.translatable("mastery.medal.name", goal.count(),
-                        org.bmp.fieldguidemastery.progress.TrophyTier.label(goal.tier()));
+        if (goal == null) return net.minecraft.network.chat.Component.translatable(nameKey);
+        return net.minecraft.network.chat.Component.translatable(goal.category().isEmpty() ? "mastery.medal.name" : "mastery.medal.category_name",
+                goal.count(), org.bmp.fieldguidemastery.progress.TrophyTier.label(goal.tier()), collectionScope());
+    }
+    public net.minecraft.network.chat.MutableComponent collectionScope() {
+        var goal = milestone();
+        return net.minecraft.network.chat.Component.translatable(goal == null || goal.category().isEmpty() ? "mastery.medal.global" : nameKey);
+    }
+    public net.minecraft.network.chat.MutableComponent collectionRequirement() {
+        var goal = milestone();
+        if (goal == null) return net.minecraft.network.chat.Component.empty();
+        return net.minecraft.network.chat.Component.translatable(goal.category().isEmpty() ? "mastery.medal.requirement" : "mastery.medal.category_requirement",
+                goal.count(), org.bmp.fieldguidemastery.progress.TrophyTier.label(goal.tier()), collectionScope());
+    }
+    public int color() {
+        var goal = milestone();
+        return goal == null ? org.bmp.fieldguidemastery.progress.TrophyTier.color(tier) : goal.metalColor();
     }
     public EntryView(String id, String target, String nameKey, boolean plant, long actions,
                      long researchedAt, int tier, int required, long nextThreshold, double attackBonus, double defenceBonus) {

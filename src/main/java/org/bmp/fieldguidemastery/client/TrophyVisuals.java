@@ -74,8 +74,22 @@ public final class TrophyVisuals {
     private void renderHead(GuiGraphics g, EntryView v, int x, int y, int size, int tint,
                             boolean sculpture, float swingX, float swingY) {
         if (v.milestone() != null) {
-            if (sculpture) TrophyMedal.cup(g, tint);
-            else g.blit(net.minecraft.resources.ResourceLocation.parse("fieldguidemastery:textures/gui/icons/trophy.png"), x, y, size, size, 0, 0, 16, 16, 16, 16);
+            if (v.milestone().category().isEmpty() && sculpture) TrophyMedal.cup(g, tint);
+            else {
+                var icon = v.milestone().category().isEmpty() ? ResourceLocation.parse("fieldguidemastery:textures/gui/icons/trophy.png") : ResourceLocation.tryParse(v.target());
+                if (icon == null) icon = ResourceLocation.parse("fieldguidemastery:textures/gui/icons/trophy.png");
+                g.pose().pushPose();
+                try {
+                    if (sculpture) {
+                        g.pose().translate(0, -2, 6.5f);
+                        g.pose().mulPose(Axis.XP.rotationDegrees(swingX)); g.pose().mulPose(Axis.YP.rotationDegrees(swingY));
+                        g.pose().translate(0, 2, -6.5f);
+                        g.pose().translate(0, 0, 7.5f);
+                    }
+                    g.setColor((tint >> 16 & 255) / 255f, (tint >> 8 & 255) / 255f, (tint & 255) / 255f, (tint >>> 24) / 255f);
+                    g.blit(icon, x, y, size, size, 0, 0, 16, 16, 16, 16); g.flush();
+                } finally { g.pose().popPose(); g.setColor(1, 1, 1, 1); }
+            }
             return;
         }
         Object core = EntryResolver.resolveRegistryObject(ResourceLocation.parse(v.target()));

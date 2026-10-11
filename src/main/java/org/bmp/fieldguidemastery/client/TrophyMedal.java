@@ -35,17 +35,19 @@ public final class TrophyMedal {
             g.pose().mulPose(Axis.XP.rotationDegrees(pitch));
             g.pose().mulPose(Axis.YP.rotationDegrees(yaw));
             g.pose().mulPose(Axis.ZP.rotationDegrees(roll));
-            int tier = entry.milestone() == null ? entry.tier() : entry.milestone().tier();
-            int metal = color(locked ? 0x99978E : TrophyTier.color(tier), opacity);
-            int gold = locked ? metal : color(tier >= 7 ? 0xC9AB61 : TrophyTier.color(tier), opacity);
-            float thickness = 1.3f + Math.min(7, Math.max(0, tier)) * .42f;
+            var goal = entry.milestone();
+            int tier = goal == null ? entry.tier() : goal.tier();
+            int decoration = goal == null ? tier : goal.grade();
+            int metal = color(locked ? 0x99978E : entry.color(), opacity);
+            int gold = locked ? metal : color(goal == null && tier >= 7 ? 0xC9AB61 : entry.color(), opacity);
+            float thickness = 1.3f + Math.min(7, Math.max(0, decoration)) * .42f;
             ring(g, 0, 0, 14.7f, 14.7f, 0, -thickness, 0, shade(metal, .63f));
             ring(g, 0, 0, 14.1f, 14.1f, 13.2f, -thickness-.2f, -thickness-.1f, shade(gold, 1.1f));
             ring(g, 0, -1, 14, 13.5f, 11.3f, 0, 2.2f, metal);
             ring(g, 0, -1, 13.7f, 13.2f, 12.9f, 2.2f, 2.7f, shade(metal, 1.3f));
             ring(g, 0, -1, 11.6f, 11.1f, 10.8f, .1f, 1.2f, shade(metal, .72f));
             ring(g, 0, -1, 10.9f, 10.5f, 0, 0, .15f, shade(metal, .38f));
-            if (tier >= 2) for (int side : new int[]{-1, 1}) for (int i = 0; i < Math.min(5, tier); i++) {
+            if (decoration >= 2) for (int side : new int[]{-1, 1}) for (int i = 0; i < Math.min(5, decoration); i++) {
                 g.pose().pushPose();
                 g.pose().translate(side * (12.6f - i * .18f), 7 - i * 3.3f, 2.5f);
                 g.pose().mulPose(Axis.ZP.rotationDegrees(side * (30 + i * 7)));
@@ -53,40 +55,53 @@ public final class TrophyMedal {
                 box(g, -.6f, -1.8f, -.1f, 1.5f, 1.3f, 1.5f, shade(gold, 1.3f));
                 g.pose().popPose();
             }
-            if (tier >= 3) for (int side : new int[]{-1, 1}) {
+            if (decoration >= 3) for (int side : new int[]{-1, 1}) {
                 box(g, side * 10 - 1, 8, side * 10 + 1, 13, 1, 3, shade(metal, .85f));
                 box(g, side * 10 - .3f, 8, side * 10 + .3f, 12, 3, 3.2f, shade(metal, 1.4f));
             }
-            if (tier >= 4) {
+            if (decoration >= 4) {
                 box(g, -7, -14, 7, -11, 1, 3.2f, gold);
                 for (int i = -1; i <= 1; i++) box(g, i * 5 - 1, -15.5f, i * 5 + 1, -12.5f, 1.5f, 3.8f, shade(gold, 1.2f));
             }
-            if (tier >= 6) ring(g, 0, -12, 2.4f, 2.4f, 0, 3, 4.5f, shade(gold, .65f));
-            if (tier >= 7) {
+            if (decoration >= 6) ring(g, 0, -12, 2.4f, 2.4f, 0, 3, 4.5f, shade(gold, .65f));
+            if (decoration >= 7) {
                 ring(g, 0, -12, 1.4f, 1.4f, 0, 4.5f, 5.4f, color(locked ? 0xC6C4BB : 0xFFE4B2, opacity));
                 for (int side : new int[]{-1, 1}) box(g, side * 12 - .6f, -7, side * 12 + .6f, 6, 2, 3.5f, gold);
             }
-            // Separate rank cartouche below the head's bounding box.
+            if (goal != null) {
+                int enamel = color(locked ? 0x78766E : goal.enamelColor(), opacity);
+                for (int side : new int[]{-1, 1}) {
+                    box(g, side * 10 - 2, 8, side * 10 + 2, 16, 0, 1.7f, enamel);
+                    box(g, side * 10 - .5f, 9, side * 10 + .5f, 15, 1.7f, 1.9f, shade(gold, 1.15f));
+                }
+            }
+            // Collector medals engrave their goal count; species medals retain their rank.
             box(g, -7.6f, 7, 7.6f, 14.4f, 1.5f, 5.5f, shade(gold, .62f));
             box(g, -6.7f, 7.5f, 6.7f, 13.7f, 5.5f, 6, gold);
             box(g, -6, 7.6f, 6, 8.1f, 6, 6.1f, shade(gold, 1.45f));
             g.flush();
-            label(g, tier == 0 ? "·" : Integer.toString(tier), 0, 8.6f, 6.2f, .67f, color(0x25231F, opacity));
+            if (goal == null) label(g, tier == 0 ? "·" : Integer.toString(tier), 0, 8.6f, 6.2f, .67f, color(0x25231F, opacity));
+            else {
+                float textScale = Math.min(.65f, 11f / Math.max(1, Minecraft.getInstance().font.width(Integer.toString(goal.count()))));
+                label(g, Integer.toString(goal.count()), 0, 8.6f, 6.2f, textScale, color(0x25231F, opacity));
+                label(g, TrophyTier.label(tier), 0, -12, 3.2f, .38f, shade(gold, 1.5f));
+            }
             // Engraved reverse, visible when rotated through 180 degrees.
             g.pose().pushPose(); g.pose().mulPose(Axis.YP.rotationDegrees(180));
             String recipient = locked ? Component.translatable("mastery.medal.unclaimed").getString() : ownerName;
             fittedLabel(g, recipient, -5, thickness + .15f, .5f, shade(gold, 1.45f));
             fittedLabel(g, Component.translatable("mastery.medal.rank", TrophyTier.label(tier)).getString(),
                     3, thickness + .15f, .4f, shade(gold, 1.45f));
+            if (goal != null) fittedLabel(g, entry.collectionScope().getString(), -1, thickness + .15f, .35f, shade(gold, 1.45f));
             g.pose().popPose();
-            if (locked) {
+            if (locked && goal == null) {
                 box(g, -3, -5, 3, 2, 1, 3, shade(metal, 1.3f));
                 box(g, -2, -8, 2, -5, 1, 2, metal);
                 box(g, -.6f, -3, .6f, 0, 3, 3.1f, shade(metal, .45f));
             } else {
                 g.pose().pushPose(); g.pose().translate(0,-2,6.5f);
                 g.pose().scale(headScale,headScale,headScale); g.pose().translate(0,2,-6.5f);
-                visuals.sculpture(g, entry, swingX, swingY, color(0xFFFFFF, opacity));
+                visuals.sculpture(g, entry, swingX, swingY, color(locked ? 0x898780 : 0xFFFFFF, opacity));
                 g.pose().popPose();
             }
             g.flush();
@@ -98,7 +113,7 @@ public final class TrophyMedal {
     }
     /** A small cast cup, using the same geometry and lighting as the surrounding medal. */
     static void cup(GuiGraphics g, int tint) {
-        int metal = color(0xE2C180, (tint >>> 24) / 255f);
+        int metal = color((tint & 0xFFFFFF) == 0xFFFFFF ? 0xE2C180 : 0x898780, (tint >>> 24) / 255f);
         box(g, -5, -8, 5, -3, 3, 7, metal);
         box(g, -4, -3, 4, -1, 3, 7, metal);
         box(g, -2, -1, 2, 3, 3, 7, shade(metal, .85f));
