@@ -44,10 +44,12 @@ public final class MasteryServer {
         stop();
         store = new ProgressStore(server.getWorldPath(LevelResource.ROOT).resolve("fieldguidemastery"));
         CoinServer.start(server);
+        TrickServer.start(server);
         rebuild = true;
     }
     public static void stop() {
         CoinServer.stop();
+        TrickServer.stop();
         if (store != null) store.saveAll();
         store = null; RESEARCH.clear(); REQUESTS.clear(); SHARES.clear(); PENDING_JOINS.clear();
         DYING.clear(); GuideCatalog.clear(); permittedUnlock = null; permittedPlayer = null; tick = 0;
@@ -57,6 +59,7 @@ public final class MasteryServer {
     public static void join(ServerPlayer player) { PENDING_JOINS.add(player.getUUID()); }
     public static void leave(ServerPlayer player) {
         CoinServer.leave(player);
+        TrickServer.leave(player);
         UUID id = player.getUUID(); RESEARCH.remove(id); REQUESTS.remove(id); SHARES.remove(id);
         COLLECTION_COUNTS.remove(id);
         PENDING_JOINS.remove(id); if (store != null) store.unload(id);
@@ -65,6 +68,7 @@ public final class MasteryServer {
         if (store == null) return;
         tick++;
         CoinServer.tick();
+        TrickServer.tick();
         DYING.clear(); // Cancelled death attempts must not accumulate between ticks.
         if (rebuild) {
             GuideCatalog.rebuild();

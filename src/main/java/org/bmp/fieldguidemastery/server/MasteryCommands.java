@@ -13,6 +13,11 @@ import java.util.UUID;
 public final class MasteryCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("mastery")
+            .then(Commands.literal("tricks").then(Commands.argument("challenge", StringArgumentType.word()).executes(c -> {
+                try { TrickServer.open(c.getSource().getPlayerOrException(), UUID.fromString(StringArgumentType.getString(c,"challenge"))); }
+                catch(IllegalArgumentException e) { c.getSource().sendFailure(Component.translatable("mastery.tricks.expired")); }
+                return 1;
+            })))
             .then(Commands.literal("coin").executes(c -> { CoinServer.open(c.getSource().getPlayerOrException()); return 1; }))
             .executes(c -> { MasteryServer.sync(c.getSource().getPlayerOrException(), c.getSource().getPlayerOrException(), true, ""); return 1; })
             .then(Commands.literal("research").then(Commands.argument("entry", ResourceLocationArgument.id())

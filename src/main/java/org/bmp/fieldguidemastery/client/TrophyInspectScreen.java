@@ -57,7 +57,10 @@ public final class TrophyInspectScreen extends Screen {
         var help=addRenderableWidget(new InkButton(x+12,y+h-27,22,18,Component.literal("?"),()->{}));
         help.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.controls").append("\n").append(Component.translatable("mastery.inspect.touch"))));
         if(!actions) return;
-        addRenderableWidget(new InkButton(x+detailX, y+145, detailW, 17, Component.translatable("mastery.inspect.reset"), () -> {
+        var tricks=addRenderableWidget(new InkButton(x+detailX,y+143,detailW,20,Component.translatable("mastery.tricks.title"),()->minecraft.setScreen(new TrickScreen(this,entry))));
+        tricks.active=!locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id());
+        tricks.setTooltip(Tooltip.create(Component.translatable("mastery.tricks.intro")));
+        addRenderableWidget(new InkButton(x+detailX, y+122, detailW, 17, Component.translatable("mastery.inspect.reset"), () -> {
             motion.reset(); zoom=1; effects.clear(); catchAge=1; lastCatch=MedalMotion.Catch.NONE; lastTap=0;
         }));
         var flip=addRenderableWidget(new InkButton(x+detailX,y+63,detailW,17,Component.translatable("mastery.inspect.flip"),this::flip) {
