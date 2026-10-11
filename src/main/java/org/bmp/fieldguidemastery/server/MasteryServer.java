@@ -4,7 +4,6 @@ import com.evandev.fieldguide.entry.EntryResolver;
 import com.evandev.fieldguide.server.progress.FieldGuideProgressManager;
 import com.evandev.fieldguide.server.progress.PlayerFieldGuideProgress;
 import com.mojang.logging.LogUtils;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.*;
 import net.minecraft.resources.ResourceLocation;
@@ -189,7 +188,7 @@ public final class MasteryServer {
             case OPEN -> sync(player, player, true, id == null ? "" : id.toString());
             case RESEARCH -> { if (id != null) begin(player, id); }
             case CANCEL -> { RESEARCH.remove(player.getUUID()); sync(player, player, false, ""); }
-            case SHARE -> { if (id != null) share(player, id); }
+            case SHARE, TELL, BOAST, COMPARE -> { if (id != null) publish(player, id, packet.action()); }
             case PRIVACY -> {
                 data(player).publicProfile = !data(player).publicProfile; store.changed(player.getUUID());
                 player.displayClientMessage(Component.translatable(data(player).publicProfile
@@ -230,19 +229,71 @@ public final class MasteryServer {
                 Component.translatable(GuideCatalog.find(id).nameKey())), false);
     }
     public static void share(ServerPlayer player, ResourceLocation id) {
+        publish(player, id, MasteryAction.Action.SHARE);
+    }
+    public static void publish(ServerPlayer player, ResourceLocation id, MasteryAction.Action action) {
+        if (store == null) return;
         var def = GuideCatalog.find(id);
-        if (def == null || tick - SHARES.getOrDefault(player.getUUID(), -1000L) < 100) return;
+        if (def == null) return;
         EntryProgress entry = progress(player, def.id());
         if (entry == null || !entry.researched()) return;
+        if (action == MasteryAction.Action.COMPARE && !data(player).publicProfile) {
+            player.displayClientMessage(Component.translatable("mastery.social.compare_private"), false); return;
+        }
+        if (tick - SHARES.getOrDefault(player.getUUID(), -1000L) < 100) {
+            player.displayClientMessage(Component.translatable("mastery.social.cooldown"), true); return;
+        }
         SHARES.put(player.getUUID(), tick);
-        Component message = Component.translatable("mastery.shared", player.getDisplayName(),
-                Component.translatable(def.nameKey()), entry.tier(thresholds), entry.actions)
-                .withStyle(s -> s.withColor(ChatFormatting.GOLD)
+        EntryView trophy = view(player, def.id(), entry);
+        int color = TrophyTier.color(trophy.tier());
+        if (action == MasteryAction.Action.SHARE) {
+            TrophyChatPacket packet = new TrophyChatPacket(UUID.randomUUID(), player.getUUID(),
+                    player.getGameProfile().getName(), trophy);
+            for (ServerPlayer receiver : player.getServer().getPlayerList().getPlayers()) {
+                if (receiver.connection.hasChannel(TrophyChatPacket.TYPE)) PacketDistributor.sendToPlayer(receiver, packet);
+            }
+            return;
+        }
+        String key = switch (action) {
+            case TELL -> "mastery.social.tell";
+            case BOAST -> "mastery.social.boast";
+            case COMPARE -> "mastery.social.challenge";
+            default -> throw new IllegalArgumentException("Not a social action: " + action);
+        };
+        var message = Component.translatable(key, player.getDisplayName(), Component.translatable(def.nameKey()), trophy.tier());
+        if (action != MasteryAction.Action.COMPARE) {
+            message.append(" ").append(Component.translatable(def.plant() ? "mastery.total.plant" : "mastery.total.mob", entry.actions));
+            if (action == MasteryAction.Action.TELL && !def.plant()) {
+                message.append(" · ").append(Component.translatable("mastery.social.bonuses",
+                        String.format(Locale.ROOT, "%.1f", trophy.attackBonus() * 100),
+                        String.format(Locale.ROOT, "%.1f", trophy.defenceBonus() * 100)));
+            }
+        }
+        boolean compare = action == MasteryAction.Action.COMPARE;
+        message.append(" ").append(Component.translatable(compare ? "mastery.social.compare_link" : "mastery.social.view_link")
+                .withStyle(s -> s.withUnderlined(true)
                         .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
-                                "/mastery view " + player.getUUID() + " " + def.id()))
+                                "/mastery " + (compare ? "compare " : "view ") + player.getUUID() + " " + def.id()))
                         .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                                Component.translatable("mastery.view_hint"))));
-        player.getServer().getPlayerList().broadcastSystemMessage(message, false);
+                                Component.translatable(compare ? "mastery.social.compare_hint" : "mastery.view_hint")))));
+        player.getServer().getPlayerList().broadcastSystemMessage(message.withStyle(s -> s.withColor(color)), false);
+    }
+    public static void compare(ServerPlayer viewer, UUID owner, ResourceLocation entryId) {
+        if (store == null) return;
+        ServerPlayer player = viewer.getServer().getPlayerList().getPlayer(owner);
+        if (player == null || (!owner.equals(viewer.getUUID()) && !data(player).publicProfile)) {
+            viewer.displayClientMessage(Component.translatable("mastery.private"), false); return;
+        }
+        if (owner.equals(viewer.getUUID())) {
+            viewer.displayClientMessage(Component.translatable("mastery.social.compare_self"), false); return;
+        }
+        var def = GuideCatalog.find(entryId);
+        if (def == null) return;
+        EntryProgress other = progress(player, def.id()), own = progress(viewer, def.id());
+        if (other == null || !other.researched()) return;
+        if (viewer.connection.hasChannel(TrophyComparePacket.TYPE)) PacketDistributor.sendToPlayer(viewer,
+                new TrophyComparePacket(owner, player.getGameProfile().getName(), view(player, def.id(), other),
+                        own == null ? null : view(viewer, def.id(), own)));
     }
     public static void view(ServerPlayer viewer, UUID owner, ResourceLocation entryId) {
         if (store == null) return;

@@ -17,10 +17,7 @@ import java.util.*;
 public final class MasteryUi {
     public static final int INK = 0xFF4E3929, MUTED = 0xFF8A785D, ACCENT = 0xFF94652F;
     public static final int PAPER = 0xFFF0E3C5, EDGE = 0xFFA58A5E;
-    private static final int[] TIER_COLORS = {0xFFAA9C82, 0xFF899579, 0xFFB77C47, 0xFF9AAAB6,
-            0xFFD1A340, 0xFF499E98, 0xFF658BC4, 0xFFAE73B4};
-
-    public static int tierColor(int tier) { return TIER_COLORS[Math.max(0, Math.min(tier, TIER_COLORS.length - 1))]; }
+    public static int tierColor(int tier) { return 0xFF000000 | org.bmp.fieldguidemastery.progress.TrophyTier.color(tier); }
     public static String percent(double amount) { return String.format(Locale.ROOT, "%.1f", amount * 100); }
     public static boolean studying(EntryView v) { return v != null && v.id().equals(MasteryClient.activeResearch()); }
     public static Component stage(EntryView v) {
@@ -32,14 +29,14 @@ public final class MasteryUi {
     public static Component next(EntryView v) {
         if (v.tier() == 0) return Component.translatable(v.plant() ? "mastery.practice.plant" : "mastery.practice.mob",
                 v.actions(), v.required());
-        if (v.nextThreshold() == 0) return Component.translatable("mastery.maximum", v.actions());
-        return Component.translatable("mastery.remaining", Math.max(0, v.nextThreshold() - v.actions()),
+        if (v.nextThreshold() == 0) return Component.translatable(v.plant() ? "mastery.maximum.plant" : "mastery.maximum.mob", v.actions());
+        return Component.translatable(v.plant() ? "mastery.remaining.plant" : "mastery.remaining.mob", Math.max(0, v.nextThreshold() - v.actions()),
                 MasteryScreen.roman(v.tier() + 1));
     }
     public static List<Component> tooltip(EntryView v) {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("mastery.badge", Component.translatable(v.nameKey()),
-                v.tier() == 0 ? "…" : v.tier()).withStyle(ChatFormatting.GOLD));
+                v.tier() == 0 ? "…" : v.tier()).withStyle(s -> s.withColor(tierColor(v.tier()) & 0xFFFFFF)));
         lines.add(stage(v));
         lines.add(next(v));
         if (!v.plant() && v.tier() > 0) {

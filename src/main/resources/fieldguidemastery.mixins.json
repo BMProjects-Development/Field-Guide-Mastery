@@ -9,6 +9,7 @@
     "LivingEntityMixin"
   ],
   "client": [
+    "client.ChatComponentMixin",
     "client.AgeableModelAccessor",
     "client.RabbitModelAccessor",
     "client.EntryScreenHintsMixin",

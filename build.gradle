@@ -134,6 +134,9 @@ dependencies {
 
 // This block of code expands all declared replace properties in the specified resource targets.
 tasks.withType(Test).configureEach { useJUnitPlatform() }
+// Packet codec tests need the same Minecraft/Netty classes as the main sources.
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
 
 // Integration fixtures are opt-in and are never included in the distributed JAR.
 if (providers.gradleProperty('masteryGameTests').isPresent()) {

@@ -31,6 +31,15 @@ public final class MasteryCommands {
                     } catch (IllegalArgumentException e) { c.getSource().sendFailure(Component.translatable("mastery.private")); }
                     return 1;
                 })))));
+        dispatcher.register(Commands.literal("mastery").then(Commands.literal("compare")
+            .then(Commands.argument("owner", StringArgumentType.word()).then(Commands.argument("entry", ResourceLocationArgument.id())
+                .executes(c -> {
+                    try {
+                        MasteryServer.compare(c.getSource().getPlayerOrException(),
+                                UUID.fromString(StringArgumentType.getString(c, "owner")), ResourceLocationArgument.getId(c, "entry"));
+                    } catch (IllegalArgumentException e) { c.getSource().sendFailure(Component.translatable("mastery.private")); }
+                    return 1;
+                })))));
     }
     private MasteryCommands() {}
 }

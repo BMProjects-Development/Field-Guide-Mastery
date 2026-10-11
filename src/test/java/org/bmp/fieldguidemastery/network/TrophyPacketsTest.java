@@ -1,0 +1,40 @@
+package org.bmp.fieldguidemastery.network;
+
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import org.junit.jupiter.api.Test;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.*;
+
+class TrophyPacketsTest {
+    private final EntryView mob = new EntryView("entity:minecraft/zombie", "entity:minecraft/zombie",
+            "entity.minecraft.zombie", false, Long.MAX_VALUE, 1, 7, 3, 0, .05, .04);
+    private final EntryView plant = new EntryView("block:minecraft/dandelion", "block:minecraft/dandelion",
+            "block.minecraft.dandelion", true, 25, 1, 3, 3, 50, 0, 0);
+
+    @Test void picturesKeepTheirIdentityColorTierAndLargeCounters() {
+        roundTrip(TrophyChatPacket.CODEC, new TrophyChatPacket(UUID.randomUUID(), UUID.randomUUID(), "Игрок", mob));
+        roundTrip(TrophyChatPacket.CODEC, new TrophyChatPacket(UUID.randomUUID(), UUID.randomUUID(), "Игрок", plant));
+    }
+    @Test void comparisonsSupportEarnedUnresearchedAndMissingOwnTrophies() {
+        roundTrip(TrophyComparePacket.CODEC, new TrophyComparePacket(UUID.randomUUID(), "Игрок", mob, mob));
+        roundTrip(TrophyComparePacket.CODEC, new TrophyComparePacket(UUID.randomUUID(), "Игрок", plant, null));
+        var unresearched = new EntryView(mob.id(), mob.target(), mob.nameKey(), false, 2, 0, 0, 3, 3, 0, 0);
+        roundTrip(TrophyComparePacket.CODEC, new TrophyComparePacket(UUID.randomUUID(), "Игрок", mob, unresearched));
+    }
+    @Test void allSocialActionsSurviveTheClientServerBoundary() {
+        for (var action : new MasteryAction.Action[]{MasteryAction.Action.SHARE, MasteryAction.Action.TELL,
+                MasteryAction.Action.BOAST, MasteryAction.Action.COMPARE}) {
+            roundTrip(MasteryAction.CODEC, new MasteryAction(action, mob.id()));
+        }
+    }
+    private static <T> void roundTrip(StreamCodec<FriendlyByteBuf, T> codec, T value) {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            codec.encode(buffer, value);
+            assertEquals(value, codec.decode(buffer));
+            assertEquals(0, buffer.readableBytes(), "The entire payload must be consumed");
+        } finally { buffer.release(); }
+    }
+}

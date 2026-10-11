@@ -40,21 +40,26 @@ public final class TrophyVisuals {
     }
     @SuppressWarnings({"rawtypes", "unchecked"})
     public void head(GuiGraphics g, EntryView v, int x, int y, int size) {
+        head(g, v, x, y, size, 0xFFFFFFFF);
+    }
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public void head(GuiGraphics g, EntryView v, int x, int y, int size, int tint) {
         Object core = EntryResolver.resolveRegistryObject(ResourceLocation.parse(v.target()));
         if (core instanceof Block block && block.asItem() != net.minecraft.world.item.Items.AIR) {
             g.pose().pushPose();
             try {
+                g.setColor(1, 1, 1, (tint >>> 24) / 255f);
                 g.pose().translate(x, y, 0);
                 g.pose().scale(size / 16f, size / 16f, 1);
                 g.renderItem(new net.minecraft.world.item.ItemStack(block.asItem()), 0, 0);
-            } finally { g.pose().popPose(); }
+            } finally { g.pose().popPose(); g.setColor(1, 1, 1, 1); }
             return;
         }
-        if (!(core instanceof EntityType<?> type)) { full(g, v, x + size / 2, y + size / 2, size); return; }
+        if (!(core instanceof EntityType<?> type)) { fallback(g, v, x, y, size, tint); return; }
         Entity entity = entity(v, type);
         if (!(entity instanceof LivingEntity living)) return;
         var renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity);
-        if (!(renderer instanceof LivingEntityRenderer livingRenderer)) { full(g, v, x + size / 2, y + size / 2, size); return; }
+        if (!(renderer instanceof LivingEntityRenderer livingRenderer)) { fallback(g, v, x, y, size, tint); return; }
         EntityModel model = livingRenderer.getModel();
         model.young = false;
         model.prepareMobModel(living, 0, 0, 0);
@@ -64,7 +69,7 @@ public final class TrophyVisuals {
         else if (model instanceof AgeableModelAccessor ageable) ageable.mastery$headParts().forEach(parts::add);
         else if (model instanceof HeadedModel headed) parts.add(headed.getHead());
         else if (model instanceof HierarchicalModel<?> hierarchy) hierarchy.getAnyDescendantWithName("head").ifPresent(parts::add);
-        if (parts.isEmpty()) { full(g, v, x + size / 2, y + size / 2, size); return; }
+        if (parts.isEmpty()) { fallback(g, v, x, y, size, tint); return; }
 
         // Measure the existing head geometry, including ears/noses, then use a uniform scale.
         float[] bounds = {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY,
@@ -82,9 +87,13 @@ public final class TrophyVisuals {
             }
         });
         float span = Math.max(bounds[3] - bounds[0], Math.max(bounds[4] - bounds[1], bounds[5] - bounds[2]));
-        if (!Float.isFinite(span) || span <= 0) { full(g, v, x + size / 2, y + size / 2, size); return; }
+        if (!Float.isFinite(span) || span <= 0) { fallback(g, v, x, y, size, tint); return; }
         g.flush();
-        g.enableScissor(x, y, x + size, y + size);
+        // Scissors use screen coordinates; the chat applies its own scale and translation.
+        Vector3f topLeft = g.pose().last().pose().transformPosition(new Vector3f(x, y, 0));
+        Vector3f bottomRight = g.pose().last().pose().transformPosition(new Vector3f(x + size, y + size, 0));
+        g.enableScissor((int) Math.floor(topLeft.x), (int) Math.floor(topLeft.y),
+                (int) Math.ceil(bottomRight.x), (int) Math.ceil(bottomRight.y));
         g.pose().pushPose();
         try {
             g.pose().translate(x + size / 2f, y + size / 2f, 150);
@@ -96,13 +105,18 @@ public final class TrophyVisuals {
             Lighting.setupForEntityInInventory();
             RenderSystem.enableDepthTest();
             var buffer = g.bufferSource().getBuffer(model.renderType(livingRenderer.getTextureLocation(living)));
-            for (ModelPart part : parts) part.render(g.pose(), buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            for (ModelPart part : parts) part.render(g.pose(), buffer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
             g.flush();
         } finally {
             g.pose().popPose();
             g.disableScissor();
             Lighting.setupFor3DItems();
         }
+    }
+    private void fallback(GuiGraphics g, EntryView v, int x, int y, int size, int tint) {
+        g.setColor(1, 1, 1, (tint >>> 24) / 255f);
+        try { full(g, v, x + size / 2, y + size / 2, size); }
+        finally { g.setColor(1, 1, 1, 1); }
     }
 }
 

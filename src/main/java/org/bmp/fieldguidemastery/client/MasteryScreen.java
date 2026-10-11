@@ -18,6 +18,8 @@ public final class MasteryScreen extends Screen {
     private final TrophyVisuals visuals = new TrophyVisuals();
     private final List<TrophyBadgeButton> badges = new ArrayList<>();
     private final List<InkButton> filters = new ArrayList<>();
+    private final List<InkButton> socialButtons = new ArrayList<>();
+    private boolean socialOpen;
     private String selected, query = "";
     private Filter filter = Filter.ALL;
     private int page, x, y, w, h, cols, rows;
@@ -78,9 +80,20 @@ public final class MasteryScreen extends Screen {
                     selected);
         }));
         share = addRenderableWidget(new InkButton(dx, y + h - 26, dw / 2 - 2, 17,
-                Component.translatable("mastery.share_short"), () -> MasteryClient.request(MasteryAction.Action.SHARE, selected)));
+                Component.translatable("mastery.share_short"), () -> { socialOpen = !socialOpen; refresh(); }));
         guide = addRenderableWidget(new InkButton(dx + dw / 2 + 2, y + h - 26, dw / 2 - 2, 17,
                 Component.literal("Field Guide"), this::openGuide));
+        socialButtons.clear();
+        MasteryAction.Action[] actions = {MasteryAction.Action.SHARE, MasteryAction.Action.TELL,
+                MasteryAction.Action.BOAST, MasteryAction.Action.COMPARE};
+        String[] labels = {"show", "tell", "boast", "compare"};
+        for (int i = 0; i < actions.length; i++) {
+            final MasteryAction.Action action = actions[i];
+            socialButtons.add(addRenderableWidget(new InkButton(dx, y + h - 103 + i * 18, dw, 17,
+                    Component.translatable("mastery.social.menu." + labels[i]), () -> {
+                        MasteryClient.request(action, selected); socialOpen = false; refresh();
+                    })));
+        }
         refresh();
     }
     private void refresh() {
@@ -104,6 +117,8 @@ public final class MasteryScreen extends Screen {
         research.active = research.visible && (MasteryUi.studying(v) || (!MasteryClient.researching() && v.actions() >= v.required()));
         research.setMessage(Component.translatable(MasteryUi.studying(v) ? "mastery.cancel" : "mastery.research"));
         share.visible = guide.visible = !board && own() && v != null && v.tier() > 0;
+        if (!share.visible) socialOpen = false;
+        for (InkButton button : socialButtons) button.visible = socialOpen;
     }
     @Override public void tick() { refresh(); }
     @Override public void render(GuiGraphics g, int mx, int my, float partialTick) {
@@ -119,6 +134,10 @@ public final class MasteryScreen extends Screen {
         g.drawString(font, ownerText, x + w - 30 - font.width(ownerText), y + 10, MasteryUi.MUTED, false);
         if (board()) renderBoard(g);
         else renderCard(g);
+        if (socialOpen) {
+            g.fill(x + 116, y + h - 106, x + w - 10, y + h - 29, MasteryUi.EDGE);
+            g.fill(x + 117, y + h - 105, x + w - 11, y + h - 30, MasteryUi.PAPER);
+        }
         super.render(g, mx, my, partialTick);
         if (board()) for (TrophyBadgeButton badge : badges) {
             if (badge.visible && badge.isMouseOver(mx, my) && badge.entry() != null) {
@@ -154,7 +173,7 @@ public final class MasteryScreen extends Screen {
             if (i < 2) g.fill(sx + 9, y + 53, sx + 23, y + 54, color);
         }
         g.drawString(font, MasteryUi.stage(v), dx, y + 66, MasteryUi.INK, false);
-        Component detail = v.tier() > 0 ? Component.translatable("mastery.actions", v.actions(),
+        Component detail = v.tier() > 0 ? Component.translatable(v.plant() ? "mastery.count.plant" : "mastery.count.mob", v.actions(),
                 v.nextThreshold() == 0 ? "∞" : v.nextThreshold())
                 : MasteryUi.studying(v) ? Component.translatable("mastery.card.studying")
                 : v.actions() >= v.required() ? Component.translatable("mastery.card.ready") : MasteryUi.next(v);
@@ -186,5 +205,9 @@ public final class MasteryScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
     // Screen.render invokes renderBackground again before its widgets. Blur only the world once.
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float partialTick) {}
-    @Override public void onClose() { if (!board()) { selected = ""; refresh(); } else minecraft.setScreen(parent); }
+    @Override public void onClose() {
+        if (socialOpen) { socialOpen = false; refresh(); }
+        else if (!board()) { selected = ""; refresh(); }
+        else minecraft.setScreen(parent);
+    }
 }

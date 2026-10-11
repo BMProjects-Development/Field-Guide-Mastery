@@ -51,6 +51,7 @@ public final class MasteryClient {
         PacketDistributor.sendToServer(new MasteryAction(action, entry));
     }
     public static void clear() {
+        TrophyChat.clear();
         OWN.clear(); PROFILES.clear(); active = ""; remaining = duration = 0; researchUpdated = 0;
     }
     private MasteryClient() {}

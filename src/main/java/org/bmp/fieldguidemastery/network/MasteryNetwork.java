@@ -6,9 +6,13 @@ import org.bmp.fieldguidemastery.client.MasteryClient;
 import org.bmp.fieldguidemastery.server.MasteryServer;
 public final class MasteryNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        var registrar = event.registrar("2");
         registrar.playToClient(MasterySnapshot.TYPE, MasterySnapshot.CODEC,
                 (packet, context) -> MasteryClient.accept(packet));
+        registrar.playToClient(TrophyChatPacket.TYPE, TrophyChatPacket.CODEC,
+                (packet, context) -> org.bmp.fieldguidemastery.client.TrophyChat.accept(packet));
+        registrar.playToClient(TrophyComparePacket.TYPE, TrophyComparePacket.CODEC,
+                (packet, context) -> org.bmp.fieldguidemastery.client.TrophyComparisonScreen.open(packet));
         registrar.playToServer(MasteryAction.TYPE, MasteryAction.CODEC, (packet, context) -> {
             if (context.player() instanceof ServerPlayer player) MasteryServer.action(player, packet);
         });
