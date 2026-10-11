@@ -23,7 +23,8 @@ public final class TrophyBadgeButton extends InkButton {
     @Override public void onPress() { if (view != null) select.accept(view); }
     @Override protected void renderWidget(GuiGraphics g, int mx, int my, float partialTick) {
         if (view == null) return;
-        TrophyEmblem.draw(g, visuals, view, getX(), getY(), isHoveredOrFocused());
+        if (view.tier() == 0) TrophyEmblem.drawLocked(g, visuals, view, getX(), getY(), isHoveredOrFocused());
+        else TrophyEmblem.draw(g, visuals, view, getX(), getY(), isHoveredOrFocused());
     }
 }
 

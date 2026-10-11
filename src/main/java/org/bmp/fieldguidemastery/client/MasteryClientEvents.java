@@ -24,6 +24,18 @@ public final class MasteryClientEvents {
         }
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { MasteryClient.clear(); }
+    @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre event) {
+        var screen = event.getScreen();
+        if (!(screen instanceof BookScreen || screen instanceof MasteryScreen || screen instanceof TrophyLevelsScreen
+                || screen instanceof TrophyComparisonScreen)) return;
+        var focused = screen.getFocused();
+        if (focused instanceof net.minecraft.client.gui.components.EditBox
+                || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextFieldWidget
+                || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextAreaWidget) return;
+        if (OPEN.matches(event.getKeyCode(), event.getScanCode())) {
+            MasteryClient.request(MasteryAction.Action.OPEN, ""); event.setCanceled(true);
+        }
+    }
     @SubscribeEvent public static void screen(ScreenEvent.Init.Post event) {
         if (!(event.getScreen() instanceof BookScreen)) return;
         String selected = "";
@@ -47,5 +59,14 @@ public final class MasteryClientEvents {
     }
     @SubscribeEvent public static void render(ScreenEvent.Render.Pre event) {
         for (var child : event.getScreen().children()) if (child instanceof GuideMasteryButton button) button.update();
+    }
+    @SubscribeEvent public static void tooltip(ScreenEvent.Render.Post event) {
+        if (!(event.getScreen() instanceof FieldGuideEntryScreen screen)) return;
+        for (var child : event.getScreen().children()) if (child instanceof GuideMasteryButton button
+                && button.visible && button.isMouseOver(event.getMouseX(), event.getMouseY())) {
+            var v = MasteryClient.entry(((EntryScreenAccessor) screen).mastery$getEntry());
+            if (v != null && v.tier() > 0) event.getGuiGraphics().renderComponentTooltip(Minecraft.getInstance().font,
+                    MasteryUi.tooltip(v), event.getMouseX(), event.getMouseY());
+        }
     }
 }

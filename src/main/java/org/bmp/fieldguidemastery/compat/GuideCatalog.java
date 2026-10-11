@@ -13,13 +13,13 @@ import net.minecraft.world.level.block.BushBlock;
 import java.util.*;
 
 public final class GuideCatalog {
-    public record Definition(ResourceLocation id, ResourceLocation target, String nameKey, boolean plant) {}
+    public record Definition(ResourceLocation id, ResourceLocation target, String nameKey, boolean plant, List<String> categories) {}
     private static final Map<ResourceLocation, Definition> DEFINITIONS = new LinkedHashMap<>();
     private static final Map<ResourceLocation, Set<ResourceLocation>> TARGETS = new HashMap<>();
     public static void rebuild() {
         clear();
         var manager = ServerFieldGuideManager.getInstance();
-        for (var list : manager.getResolvedEntries().values()) for (Object entry : list) {
+        for (var category : manager.getResolvedEntries().entrySet()) for (Object entry : category.getValue()) {
             ResourceLocation id = manager.resolveCanonicalEntryId(EntryResolver.getEntryId(entry));
             if (id == null || manager.getUnlockData(id).unlockedByDefault()) continue;
             // Composite and virtual entries need their own practice rules in a later version.
@@ -29,12 +29,18 @@ public final class GuideCatalog {
             Definition definition = null;
             if (core instanceof EntityType<?> type && type.getCategory() != MobCategory.MISC
                     && !manager.isKillToUnlock(id)) {
-                definition = new Definition(id, EntryResolver.getEntryId(type), type.getDescriptionId(), false);
+                definition = new Definition(id, EntryResolver.getEntryId(type), type.getDescriptionId(), false, List.of(category.getKey().toString()));
             } else if (core instanceof Block block && (block instanceof BushBlock
                     || block.defaultBlockState().is(ModTags.Blocks.PLANTS))) {
-                definition = new Definition(id, EntryResolver.getEntryId(block), block.getDescriptionId(), true);
+                definition = new Definition(id, EntryResolver.getEntryId(block), block.getDescriptionId(), true, List.of(category.getKey().toString()));
             }
             if (definition != null) {
+                Definition previous = DEFINITIONS.get(id);
+                if (previous != null) {
+                    Set<String> categories = new LinkedHashSet<>(previous.categories());
+                    categories.addAll(definition.categories());
+                    definition = new Definition(id, definition.target(), definition.nameKey(), definition.plant(), List.copyOf(categories));
+                }
                 DEFINITIONS.put(id, definition);
                 TARGETS.computeIfAbsent(definition.target(), k -> new LinkedHashSet<>()).add(id);
             }

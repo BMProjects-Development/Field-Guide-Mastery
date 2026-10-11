@@ -18,8 +18,8 @@ public final class TrophyChat {
         POSTS.put(key, packet);
         while (POSTS.size() > 100) POSTS.remove(POSTS.keySet().iterator().next());
         Style link = link(packet);
-        var message = Component.translatable("mastery.social.show", packet.ownerName(),
-                Component.translatable(packet.entry().nameKey()), packet.entry().tier()).withStyle(link);
+        var message = Component.literal("◆ ").append(Component.translatable("mastery.social.show", packet.ownerName(),
+                Component.translatable(packet.entry().nameKey()), MasteryScreen.roman(packet.entry().tier()))).withStyle(link);
         message.append("\n").append(Component.literal(" ").withStyle(link.withInsertion(key))).append("\n \n \n ");
         mc.gui.getChat().addMessage(message);
     }

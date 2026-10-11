@@ -21,12 +21,13 @@ public final class MasteryUi {
     public static String percent(double amount) { return String.format(Locale.ROOT, "%.1f", amount * 100); }
     public static boolean studying(EntryView v) { return v != null && v.id().equals(MasteryClient.activeResearch()); }
     public static Component stage(EntryView v) {
-        if (v == null) return Component.translatable("mastery.stage.scan");
+        if (v == null || !v.discovered()) return Component.translatable("mastery.stage.scan");
         if (v.tier() > 0) return Component.translatable("mastery.tier", MasteryScreen.roman(v.tier()));
         if (studying(v)) return Component.translatable("mastery.stage.studying");
         return Component.translatable(v.actions() >= v.required() ? "mastery.stage.ready" : "mastery.stage.practice");
     }
     public static Component next(EntryView v) {
+        if (v.tier() == 0 && !MasteryClient.researchMode()) return Component.translatable("mastery.level.classic");
         if (v.tier() == 0) return Component.translatable(v.plant() ? "mastery.practice.plant" : "mastery.practice.mob",
                 v.actions(), v.required());
         if (v.nextThreshold() == 0) return Component.translatable(v.plant() ? "mastery.maximum.plant" : "mastery.maximum.mob", v.actions());
@@ -34,11 +35,15 @@ public final class MasteryUi {
                 MasteryScreen.roman(v.tier() + 1));
     }
     public static List<Component> tooltip(EntryView v) {
+        return tooltip(v, net.minecraft.client.gui.screens.Screen.hasShiftDown());
+    }
+    public static List<Component> tooltip(EntryView v, boolean expanded) {
         List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable("mastery.badge", Component.translatable(v.nameKey()),
-                v.tier() == 0 ? "…" : v.tier()).withStyle(s -> s.withColor(tierColor(v.tier()) & 0xFFFFFF)));
+        lines.add(Component.translatable(v.nameKey()).withStyle(s -> s.withColor(tierColor(v.tier()) & 0xFFFFFF)));
+        if (!expanded) return lines;
         lines.add(stage(v));
         lines.add(next(v));
+        if (MasteryClient.rules() != null) lines.add(Component.translatable("mastery.levels.progress", v.tier(), MasteryClient.rules().levels()).withStyle(ChatFormatting.GRAY));
         if (!v.plant() && v.tier() > 0) {
             lines.add(Component.translatable("mastery.attack", percent(v.attackBonus())).withStyle(ChatFormatting.GREEN));
             lines.add(Component.translatable("mastery.defence", percent(v.defenceBonus())).withStyle(ChatFormatting.GREEN));

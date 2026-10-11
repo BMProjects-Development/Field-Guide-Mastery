@@ -5,6 +5,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import org.junit.jupiter.api.Test;
 import java.util.UUID;
+import java.util.List;
+import org.bmp.fieldguidemastery.progress.TrophyRules;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TrophyPacketsTest {
@@ -28,6 +30,25 @@ class TrophyPacketsTest {
                 MasteryAction.Action.BOAST, MasteryAction.Action.COMPARE}) {
             roundTrip(MasteryAction.CODEC, new MasteryAction(action, mob.id()));
         }
+    }
+    @Test void catalogKeepsNativeCategoryMembershipAndCustomServerRules() {
+        var rules = new TrophyRules(5, List.of(20, 100, 700), .08, .03);
+        var cat = new MasteryCatalog.CategoryView("mod:animals", "category.mod.fieldguide.animals", -2);
+        var def = new TrophyDefinition(mob.id(), mob.target(), mob.nameKey(), false, List.of(cat.id(), "mod:monsters"));
+        roundTrip(MasteryCatalog.CODEC, new MasteryCatalog(true, false, rules, List.of(cat), List.of(def)));
+        roundTrip(MasteryCatalog.CODEC, new MasteryCatalog(false, true, rules, List.of(), List.of()));
+        var unseen = def.undiscovered(rules.practice());
+        assertFalse(unseen.discovered());
+        roundTrip(TrophyComparePacket.CODEC, new TrophyComparePacket(UUID.randomUUID(), "Игрок", mob, unseen));
+    }
+    @Test void oversizedCatalogPagesAreRejected() {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            buffer.writeBoolean(true); buffer.writeBoolean(true); buffer.writeVarInt(3);
+            buffer.writeVarInt(1); buffer.writeVarInt(10); buffer.writeDouble(.05); buffer.writeDouble(.04);
+            buffer.writeVarInt(0); buffer.writeVarInt(65);
+            assertThrows(IllegalArgumentException.class, () -> MasteryCatalog.CODEC.decode(buffer));
+        } finally { buffer.release(); }
     }
     private static <T> void roundTrip(StreamCodec<FriendlyByteBuf, T> codec, T value) {
         var buffer = new FriendlyByteBuf(Unpooled.buffer());

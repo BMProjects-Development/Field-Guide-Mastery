@@ -1,0 +1,86 @@
+package org.bmp.fieldguidemastery.client;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.bmp.fieldguidemastery.network.EntryView;
+import org.bmp.fieldguidemastery.progress.TrophyRules;
+import java.util.*;
+
+/** Every preview is derived from the server rules; visiting a tier never changes progress. */
+public final class TrophyLevelsScreen extends Screen {
+    private final EntryView entry;
+    private final Screen parent;
+    private final TrophyVisuals visuals = new TrophyVisuals();
+    private final List<InkButton> levels = new ArrayList<>();
+    private int selected, page, x, y, w, h, slots;
+    private InkButton previous, next;
+    public TrophyLevelsScreen(EntryView entry, Screen parent) {
+        super(Component.translatable("mastery.levels")); this.entry = entry; this.parent = parent;
+        selected = Math.max(1, entry.tier());
+    }
+    private TrophyRules rules() { return MasteryClient.rules(); }
+    private EntryView preview(int tier) {
+        var r = rules();
+        return new EntryView(entry.id(), entry.target(), entry.nameKey(), entry.plant(), entry.actions(), entry.researchedAt(),
+                tier, r.practice(), r.required(tier), r.bonus(tier, entry.plant(), false), r.bonus(tier, entry.plant(), true));
+    }
+    @Override protected void init() {
+        w = Math.min(360, width - 12); h = Math.min(228, height - 12); x = (width - w) / 2; y = (height - h) / 2;
+        slots = Math.max(1, Math.min(rules() == null ? 7 : rules().levels(), (w - 60) / 34)); page = (selected - 1) / slots;
+        addRenderableWidget(new InkButton(x + 8, y + 30, 112, 17, Component.translatable("mastery.back_card"), this::onClose));
+        addRenderableWidget(new InkButton(x + w - 23, y + 6, 16, 16, Component.literal("×"), this::onClose));
+        levels.clear();
+        for (int i = 0; i < slots; i++) {
+            final int slot = i;
+            int bx = x + (w - slots * 34 + 4) / 2 + i * 34;
+            levels.add(addRenderableWidget(new InkButton(bx, y + 55, 30, 30, Component.empty(), () -> { selected = page * slots + slot + 1; refresh(); }) {
+                @Override protected void renderWidget(GuiGraphics g, int mx, int my, float dt) {
+                    int tier = page * slots + slot + 1; boolean lit = tier == TrophyLevelsScreen.this.selected || isHoveredOrFocused();
+                    if (tier > entry.tier()) TrophyEmblem.drawLocked(g, visuals, preview(tier), getX(), getY(), lit);
+                    else TrophyEmblem.draw(g, visuals, preview(tier), getX(), getY(), lit);
+                }
+            }));
+        }
+        previous = addRenderableWidget(new InkButton(x + 5, y + 60, 18, 17, Component.literal("‹"), () -> { page--; refresh(); }));
+        next = addRenderableWidget(new InkButton(x + w - 23, y + 60, 18, 17, Component.literal("›"), () -> { page++; refresh(); }));
+        refresh();
+    }
+    private void refresh() {
+        if (rules() == null) return;
+        int max = rules().levels(); page = Math.max(0, Math.min(page, (max - 1) / slots)); selected = Math.min(selected, max);
+        for (int i = 0; i < levels.size(); i++) {
+            int tier = page * slots + i + 1; var button = levels.get(i); button.visible = tier <= max;
+            button.setMessage(Component.translatable("mastery.tier", MasteryScreen.roman(tier)));
+        }
+        previous.visible = next.visible = max > slots; previous.active = page > 0; next.active = (page + 1) * slots < max;
+    }
+    @Override public void tick() { refresh(); }
+    @Override public void render(GuiGraphics g, int mx, int my, float dt) {
+        super.renderBackground(g, mx, my, dt);
+        g.fill(x, y, x + w, y + h, MasteryUi.EDGE); g.fill(x + 1, y + 1, x + w - 1, y + h - 1, MasteryUi.PAPER);
+        g.drawString(font, font.plainSubstrByWidth(Component.translatable(entry.nameKey()).getString(), w - 80), x + 12, y + 10, MasteryUi.INK, false);
+        if (rules() != null) {
+            EntryView v = preview(selected); boolean locked = selected > entry.tier();
+            int color = locked ? MasteryUi.MUTED : MasteryUi.tierColor(selected);
+            g.drawString(font, Component.translatable("mastery.tier", MasteryScreen.roman(selected)), x + 122, y + 108, color, false);
+            g.drawString(font, Component.translatable(locked ? "mastery.level.locked" : "mastery.level.unlocked"), x + 122, y + 123, MasteryUi.MUTED, false);
+            // Enlarge the same emblem, keeping the texture hidden for unearned tiers.
+            g.pose().pushPose(); g.pose().translate(x + 34, y + 111, 0); g.pose().scale(2, 2, 1);
+            if (locked) TrophyEmblem.drawLocked(g, visuals, v, 0, 0, false); else TrophyEmblem.draw(g, visuals, v, 0, 0, false);
+            g.pose().popPose();
+            Component requirement = selected == 1 && !MasteryClient.researchMode() ? Component.translatable("mastery.level.classic")
+                    : Component.translatable(entry.plant() ? "mastery.level.require.plant" : "mastery.level.require.mob", rules().required(selected));
+            g.drawString(font, requirement, x + 122, y + 142, MasteryUi.INK, false);
+            if (selected == 1 && MasteryClient.researchMode()) g.drawString(font, Component.translatable("mastery.level.research"), x + 122, y + 156, MasteryUi.MUTED, false);
+            if (!entry.plant()) {
+                g.drawString(font, Component.translatable("mastery.attack", MasteryUi.percent(v.attackBonus())), x + 122, y + 178, MasteryUi.INK, false);
+                g.drawString(font, Component.translatable("mastery.defence", MasteryUi.percent(v.defenceBonus())), x + 122, y + 192, MasteryUi.INK, false);
+            } else g.drawString(font, Component.translatable("mastery.level.collectible"), x + 122, y + 178, MasteryUi.MUTED, false);
+        }
+        super.render(g, mx, my, dt);
+    }
+    @Override public boolean isPauseScreen() { return false; }
+    @Override public void renderBackground(GuiGraphics g, int mx, int my, float dt) {}
+    @Override public void onClose() { minecraft.setScreen(parent); }
+}

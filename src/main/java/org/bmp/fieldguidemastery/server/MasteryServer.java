@@ -3,6 +3,7 @@ package org.bmp.fieldguidemastery.server;
 import com.evandev.fieldguide.entry.EntryResolver;
 import com.evandev.fieldguide.server.progress.FieldGuideProgressManager;
 import com.evandev.fieldguide.server.progress.PlayerFieldGuideProgress;
+import com.evandev.fieldguide.server.ServerFieldGuideManager;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.*;
@@ -152,11 +153,16 @@ public final class MasteryServer {
             EntryProgress entry = progress(player, id);
             if (entry == null || !entry.discovered) continue;
             int oldTier = entry.tier(thresholds);
+            boolean wasReady = entry.ready(MasteryConfig.PRACTICE.get());
             entry.recordAction();
             changed(player, id);
+            if (!wasReady && entry.ready(MasteryConfig.PRACTICE.get())) {
+                notify(player, id, Component.translatable(GuideCatalog.find(id).plant() ? "mastery.ready.plant" : "mastery.ready.mob",
+                        Component.translatable(GuideCatalog.find(id).nameKey()), MasteryConfig.PRACTICE.get()), 1, true);
+            }
             if (entry.tier(thresholds) > oldTier) {
-                player.displayClientMessage(Component.translatable("mastery.level_up",
-                        Component.translatable(GuideCatalog.find(id).nameKey()), entry.tier(thresholds)), false);
+                notify(player, id, Component.translatable("mastery.level_up",
+                        Component.translatable(GuideCatalog.find(id).nameKey()), TrophyTier.label(entry.tier(thresholds))), entry.tier(thresholds), false);
             }
         }
     }
@@ -183,7 +189,7 @@ public final class MasteryServer {
             if (tick - REQUESTS.getOrDefault(player.getUUID(), -100L) < 4) return;
             REQUESTS.put(player.getUUID(), tick);
         }
-        ResourceLocation id = ResourceLocation.tryParse(packet.entry());
+        ResourceLocation id = packet.entry().isBlank() ? null : ResourceLocation.tryParse(packet.entry());
         switch (packet.action()) {
             case OPEN -> sync(player, player, true, id == null ? "" : id.toString());
             case RESEARCH -> { if (id != null) begin(player, id); }
@@ -225,8 +231,18 @@ public final class MasteryServer {
         if (!guide.isUnlocked(id)) return;
         entry.researchedAt = Math.max(1, System.currentTimeMillis());
         changed(player, id); store.save(player.getUUID());
-        player.displayClientMessage(Component.translatable("mastery.completed",
-                Component.translatable(GuideCatalog.find(id).nameKey())), false);
+        notify(player, id, Component.translatable("mastery.completed",
+                Component.translatable(GuideCatalog.find(id).nameKey())), entry.tier(thresholds), false);
+    }
+    private static void notify(ServerPlayer player, ResourceLocation id, MutableComponent body, int tier, boolean research) {
+        int color = TrophyTier.color(tier);
+        MutableComponent message = Component.literal("◆ ").append(body).append(" ")
+                .append(Component.translatable(research ? "mastery.open_research" : "mastery.social.view_link")
+                        .withStyle(s -> s.withUnderlined(true)
+                                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/mastery view " + player.getUUID() + " " + id))
+                                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                                        Component.translatable(research ? "mastery.hint.tab" : "mastery.view_trophy")))));
+        player.displayClientMessage(message.withStyle(s -> s.withColor(color)), false);
     }
     public static void share(ServerPlayer player, ResourceLocation id) {
         publish(player, id, MasteryAction.Action.SHARE);
@@ -260,17 +276,17 @@ public final class MasteryServer {
             case COMPARE -> "mastery.social.challenge";
             default -> throw new IllegalArgumentException("Not a social action: " + action);
         };
-        var message = Component.translatable(key, player.getDisplayName(), Component.translatable(def.nameKey()), trophy.tier());
+        var message = Component.literal("◆ ").append(Component.translatable(key, player.getDisplayName(), Component.translatable(def.nameKey()), TrophyTier.label(trophy.tier())));
         if (action != MasteryAction.Action.COMPARE) {
-            message.append(" ").append(Component.translatable(def.plant() ? "mastery.total.plant" : "mastery.total.mob", entry.actions));
+            message.append(action == MasteryAction.Action.TELL ? " · " : "\n").append(Component.translatable(def.plant() ? "mastery.total.plant" : "mastery.total.mob", entry.actions));
             if (action == MasteryAction.Action.TELL && !def.plant()) {
-                message.append(" · ").append(Component.translatable("mastery.social.bonuses",
+                message.append("\n").append(Component.translatable("mastery.social.bonuses",
                         String.format(Locale.ROOT, "%.1f", trophy.attackBonus() * 100),
                         String.format(Locale.ROOT, "%.1f", trophy.defenceBonus() * 100)));
             }
         }
         boolean compare = action == MasteryAction.Action.COMPARE;
-        message.append(" ").append(Component.translatable(compare ? "mastery.social.compare_link" : "mastery.social.view_link")
+        message.append(compare ? "\n" : " · ").append(Component.translatable(compare ? "mastery.social.compare_link" : "mastery.social.view_link")
                 .withStyle(s -> s.withUnderlined(true)
                         .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
                                 "/mastery " + (compare ? "compare " : "view ") + player.getUUID() + " " + def.id()))
@@ -311,7 +327,7 @@ public final class MasteryServer {
         return new EntryView(id.toString(), def.target().toString(), def.nameKey(), def.plant(), p.actions,
                 p.researchedAt, tier, MasteryConfig.PRACTICE.get(), next,
                 def.plant() ? 0 : EntryProgress.bonus(tier, thresholds.length + 1, MasteryConfig.DAMAGE_CAP.get()),
-                def.plant() ? 0 : EntryProgress.bonus(tier, thresholds.length + 1, MasteryConfig.DEFENCE_CAP.get()));
+                def.plant() ? 0 : EntryProgress.bonus(tier, thresholds.length + 1, MasteryConfig.DEFENCE_CAP.get()), p.discovered || p.researched());
     }
     private static void changed(ServerPlayer player, ResourceLocation id) {
         store.changed(player.getUUID()); syncOne(player, id);
@@ -323,6 +339,7 @@ public final class MasteryServer {
     }
     public static void sync(ServerPlayer receiver, ServerPlayer owner, boolean open, String selected) {
         if (store == null) return;
+        sendCatalog(receiver);
         List<EntryView> views = new ArrayList<>();
         for (var e : data(owner).entries.entrySet()) {
             ResourceLocation id = ResourceLocation.tryParse(e.getKey());
@@ -336,6 +353,20 @@ public final class MasteryServer {
             send(receiver, owner, i == 0, open && last, selected,
                     List.copyOf(views.subList(i, Math.min(i + 64, views.size()))));
         }
+    }
+    private static void sendCatalog(ServerPlayer receiver) {
+        if (!receiver.connection.hasChannel(MasteryCatalog.TYPE)) return;
+        List<TrophyDefinition> entries = GuideCatalog.all().stream().sorted(Comparator.comparing(d -> d.id().toString()))
+                .map(d -> new TrophyDefinition(d.id().toString(), d.target().toString(), d.nameKey(), d.plant(), d.categories())).toList();
+        Set<String> used = new HashSet<>(); entries.forEach(d -> used.addAll(d.categories()));
+        var categories = ServerFieldGuideManager.getInstance().getCategories().values().stream()
+                .filter(c -> used.contains(c.getId().toString()))
+                .map(c -> new MasteryCatalog.CategoryView(c.getId().toString(), c.getTranslationKey(), c.getSortIndex())).toList();
+        TrophyRules rules = new TrophyRules(MasteryConfig.PRACTICE.get(), Arrays.stream(thresholds).boxed().toList(),
+                MasteryConfig.DAMAGE_CAP.get(), MasteryConfig.DEFENCE_CAP.get());
+        for (int i = 0; i < Math.max(1, entries.size()); i += 64) PacketDistributor.sendToPlayer(receiver,
+                new MasteryCatalog(i == 0, i + 64 >= entries.size(), rules, i == 0 ? categories : List.of(),
+                        entries.subList(i, Math.min(i + 64, entries.size()))));
     }
     private static void send(ServerPlayer receiver, ServerPlayer owner, boolean reset, boolean open,
                              String selected, List<EntryView> views) {

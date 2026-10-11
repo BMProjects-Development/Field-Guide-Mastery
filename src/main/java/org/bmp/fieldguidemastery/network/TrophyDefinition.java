@@ -1,0 +1,10 @@
+package org.bmp.fieldguidemastery.network;
+
+import java.util.List;
+
+public record TrophyDefinition(String id, String target, String nameKey, boolean plant, List<String> categories) {
+    public TrophyDefinition { categories = List.copyOf(categories); }
+    public EntryView undiscovered(int practice) {
+        return new EntryView(id, target, nameKey, plant, 0, 0, 0, practice, practice, 0, 0, false);
+    }
+}
