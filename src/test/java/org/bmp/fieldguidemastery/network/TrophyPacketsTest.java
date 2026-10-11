@@ -10,6 +10,12 @@ import org.bmp.fieldguidemastery.progress.TrophyRules;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TrophyPacketsTest {
+    @Test void coinPacketsKeepMatchIdentitySidesAndWorldScores() {
+        for(var phase:CoinState.Phase.values()) roundTrip(CoinState.CODEC,new CoinState(phase,false,UUID.randomUUID(),UUID.randomUUID(),"Соперник",
+                phase==CoinState.Phase.LOBBY?null:plant,"Владелец",true,false,Long.MAX_VALUE,123,"mastery.coin.expired",
+                List.of(new CoinState.Player(UUID.randomUUID(),"Игрок",42,5)),List.of()));
+        for(var action:CoinAction.Action.values()) roundTrip(CoinAction.CODEC,new CoinAction(action,UUID.randomUUID(),mob.id(),true));
+    }
     private final EntryView mob = new EntryView("entity:minecraft/zombie", "entity:minecraft/zombie",
             "entity.minecraft.zombie", false, Long.MAX_VALUE, 1, 7, 3, 0, .05, .04);
     private final EntryView plant = new EntryView("block:minecraft/dandelion", "block:minecraft/dandelion",

@@ -13,6 +13,7 @@ import java.util.UUID;
 public final class MasteryCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("mastery")
+            .then(Commands.literal("coin").executes(c -> { CoinServer.open(c.getSource().getPlayerOrException()); return 1; }))
             .executes(c -> { MasteryServer.sync(c.getSource().getPlayerOrException(), c.getSource().getPlayerOrException(), true, ""); return 1; })
             .then(Commands.literal("research").then(Commands.argument("entry", ResourceLocationArgument.id())
                 .executes(c -> { MasteryServer.begin(c.getSource().getPlayerOrException(),

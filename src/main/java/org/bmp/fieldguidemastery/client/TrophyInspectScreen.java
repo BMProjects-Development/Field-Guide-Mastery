@@ -26,6 +26,9 @@ public final class TrophyInspectScreen extends Screen {
     private float reactionAge = 1;
     private SoundInstance activeVoice;
     private long lastFrame;
+    private final CoinSession coinSession = new CoinSession();
+    private boolean actions;
+    public CoinSession coinSession() { return coinSession; }
     public TrophyInspectScreen(EntryView entry, boolean locked, Screen parent) {
         this(entry, locked, parent, TrophyMedal.localOwnerName());
     }
@@ -36,16 +39,26 @@ public final class TrophyInspectScreen extends Screen {
     @Override protected void init() {
         w = Math.min(360, width - 12); h = Math.min(228, height - 12); x = (width-w)/2; y = (height-h)/2;
         turning = false; lastFrame = System.nanoTime();
+        clearWidgets();
         addRenderableWidget(new InkButton(x+8, y+7, 51, 17, Component.translatable("mastery.inspect.back"), this::onClose));
         addRenderableWidget(new InkButton(x+w-23, y+7, 16, 16, Component.literal("×"), this::onClose));
-        addRenderableWidget(new InkButton(x+12, y+h-26, 86, 17, Component.translatable("mastery.inspect.reset"), () -> {
+        var card=addRenderableWidget(new InkButton(x+190,y+33,70,17,Component.translatable("mastery.inspect.card"),()->{ actions=false; rebuildWidgets(); }));
+        card.selected=!actions;
+        var toys=addRenderableWidget(new InkButton(x+264,y+33,w-276,17,Component.translatable("mastery.inspect.actions"),()->{ actions=true; rebuildWidgets(); }));
+        toys.selected=actions;
+        addRenderableWidget(new InkButton(x+190,y+h-43,w-202,22,Component.translatable("mastery.coin.play"),()-> {
+            if(coinSession.medal.isEmpty() && !locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id())) coinSession.medal=entry.id();
+            minecraft.setScreen(new CoinGameScreen(this,coinSession,false));
+        }));
+        if(!actions) return;
+        addRenderableWidget(new InkButton(x+194, y+145, w-208, 17, Component.translatable("mastery.inspect.reset"), () -> {
             motion.reset(); zoom=1; effects.clear(); reactionAge=1; lastTap=0;
         }));
-        var flip=addRenderableWidget(new InkButton(x+194,y+h-54,62,17,Component.translatable("mastery.inspect.flip"),this::flip) {
+        var flip=addRenderableWidget(new InkButton(x+194,y+63,w-208,17,Component.translatable("mastery.inspect.flip"),this::flip) {
             @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {}
         });
         flip.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.flip_hint")));
-        addRenderableWidget(new InkButton(x+260,y+h-54,w-274,17,Component.translatable("mastery.inspect.toss"),() -> {
+        addRenderableWidget(new InkButton(x+194,y+104,w-208,17,Component.translatable("mastery.inspect.toss"),() -> {
             turning=false; lastTap=0; motion.toss(); metalSound(1.1f);
         }) { @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {} });
     }
@@ -107,6 +120,7 @@ public final class TrophyInspectScreen extends Screen {
         super.renderBackground(g, mx, my, dt);
         long now = System.nanoTime(); float seconds=Math.clamp((now-lastFrame)/1_000_000_000f,0,.05f); lastFrame=now;
         motion.advance(seconds,turning); effects.advance(seconds); reactionAge+=seconds;
+        coinSession.advance(seconds);
         if(motion.takeLanding()) {
             metalSound(.8f);
             effects.burst(x+94,y+146,MasteryUi.tierColor(entry.tier()),false);
@@ -128,17 +142,22 @@ public final class TrophyInspectScreen extends Screen {
         if(!locked) g.drawCenteredString(font,Component.translatable("mastery.inspect.touch"),x+94,y+h-47,
                 head(mx,my)?0xFFF0E3C5:0xFFB5AB96);
         int tx = x+194, tw = w-208;
-        g.drawWordWrap(font,Component.translatable("mastery.tier",MasteryScreen.roman(entry.tier())),tx,y+47,tw,c);
-        g.drawWordWrap(font,Component.translatable(locked ? "mastery.level.locked" : "mastery.inspect.earned"),tx,y+66,tw,MasteryUi.MUTED);
+        if(!actions) {
+        g.drawWordWrap(font,Component.translatable("mastery.tier",MasteryScreen.roman(entry.tier())),tx,y+61,tw,c);
+        g.drawWordWrap(font,Component.translatable(locked ? "mastery.level.locked" : "mastery.inspect.earned"),tx,y+79,tw,MasteryUi.MUTED);
         if (locked && MasteryClient.rules() != null) {
             g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.level.require.plant" : "mastery.level.require.mob",
-                    MasteryClient.rules().required(entry.tier())),tx,y+91,tw,MasteryUi.INK);
-        } else g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.inspect.count.plant" : "mastery.inspect.count.mob",entry.actions()),tx,y+91,tw,MasteryUi.INK);
+                    MasteryClient.rules().required(entry.tier())),tx,y+102,tw,MasteryUi.INK);
+        } else g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.inspect.count.plant" : "mastery.inspect.count.mob",entry.actions()),tx,y+102,tw,MasteryUi.INK);
         if (!entry.plant()) {
-            g.drawWordWrap(font,Component.translatable("mastery.attack",MasteryUi.percent(entry.attackBonus())),tx,y+125,tw,MasteryUi.INK);
-            g.drawWordWrap(font,Component.translatable("mastery.defence",MasteryUi.percent(entry.defenceBonus())),tx,y+148,tw,MasteryUi.INK);
+            g.drawWordWrap(font,Component.translatable("mastery.attack",MasteryUi.percent(entry.attackBonus())),tx,y+130,tw,MasteryUi.INK);
+            g.drawWordWrap(font,Component.translatable("mastery.defence",MasteryUi.percent(entry.defenceBonus())),tx,y+153,tw,MasteryUi.INK);
         }
-        g.drawWordWrap(font,Component.translatable("mastery.inspect.controls"),x+110,y+h-25,w-122,MasteryUi.MUTED);
+        } else {
+            g.drawWordWrap(font,Component.translatable("mastery.inspect.flip_hint"),tx,y+84,tw,MasteryUi.MUTED);
+            g.drawWordWrap(font,Component.translatable("mastery.inspect.toss_hint"),tx,y+125,tw,MasteryUi.MUTED);
+        }
+        g.drawWordWrap(font,Component.translatable("mastery.inspect.controls"),x+12,y+h-26,165,MasteryUi.MUTED);
         super.render(g,mx,my,dt);
     }
     @Override public boolean isPauseScreen() { return false; }

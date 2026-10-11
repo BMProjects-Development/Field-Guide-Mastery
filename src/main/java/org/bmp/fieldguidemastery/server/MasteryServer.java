@@ -39,9 +39,11 @@ public final class MasteryServer {
     public static void start(MinecraftServer server) {
         stop();
         store = new ProgressStore(server.getWorldPath(LevelResource.ROOT).resolve("fieldguidemastery"));
+        CoinServer.start(server);
         rebuild = true;
     }
     public static void stop() {
+        CoinServer.stop();
         if (store != null) store.saveAll();
         store = null; RESEARCH.clear(); REQUESTS.clear(); SHARES.clear(); PENDING_JOINS.clear();
         DYING.clear(); GuideCatalog.clear(); permittedUnlock = null; permittedPlayer = null; tick = 0;
@@ -49,12 +51,14 @@ public final class MasteryServer {
     public static void reload() { rebuild = true; }
     public static void join(ServerPlayer player) { PENDING_JOINS.add(player.getUUID()); }
     public static void leave(ServerPlayer player) {
+        CoinServer.leave(player);
         UUID id = player.getUUID(); RESEARCH.remove(id); REQUESTS.remove(id); SHARES.remove(id);
         PENDING_JOINS.remove(id); if (store != null) store.unload(id);
     }
     public static void tick(MinecraftServer server) {
         if (store == null) return;
         tick++;
+        CoinServer.tick();
         DYING.clear(); // Cancelled death attempts must not accumulate between ticks.
         if (rebuild) {
             GuideCatalog.rebuild();
@@ -80,6 +84,11 @@ public final class MasteryServer {
     private static PlayerProgress data(ServerPlayer player) { return store.get(player.getUUID()); }
     public static EntryProgress progress(ServerPlayer player, ResourceLocation id) {
         return store == null ? null : data(player).entries.get(id.toString());
+    }
+    public static EntryView earnedMedal(ServerPlayer player, ResourceLocation id) {
+        if(id==null) return null;
+        EntryProgress p=progress(player,id);
+        return p==null || !p.researched() ? null : view(player,id,p);
     }
     private static void importExisting(ServerPlayer player) {
         PlayerProgress data = data(player);
