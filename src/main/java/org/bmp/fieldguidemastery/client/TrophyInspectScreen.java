@@ -17,7 +17,7 @@ public final class TrophyInspectScreen extends Screen {
     private final TrophyVisuals visuals = new TrophyVisuals();
     private final MedalMotion motion = new MedalMotion();
     private final TrophyToyEffects effects = new TrophyToyEffects();
-    private int x, y, w, h;
+    private int x, y, w, h, displayW, detailX, detailW, centerX;
     private float zoom = 1;
     private boolean turning;
     private boolean dragged, pressedHead, pressedMedal;
@@ -37,40 +37,44 @@ public final class TrophyInspectScreen extends Screen {
         this.ownerName = ownerName;
     }
     @Override protected void init() {
-        w = Math.min(360, width - 12); h = Math.min(228, height - 12); x = (width-w)/2; y = (height-h)/2;
+        w = Math.min(420, width - 12); h = Math.min(260, height - 12); x = (width-w)/2; y = (height-h)/2;
+        displayW = Math.min(180, w / 2 - 6); detailX = displayW + 14; detailW = w - detailX - 12; centerX = (displayW + 8) / 2;
         turning = false; lastFrame = System.nanoTime();
         clearWidgets();
         addRenderableWidget(new InkButton(x+8, y+7, 51, 17, Component.translatable("mastery.inspect.back"), this::onClose));
         addRenderableWidget(new InkButton(x+w-23, y+7, 16, 16, Component.literal("×"), this::onClose));
-        var card=addRenderableWidget(new InkButton(x+190,y+33,70,17,Component.translatable("mastery.inspect.card"),()->{ actions=false; rebuildWidgets(); }));
+        var card=addRenderableWidget(new InkButton(x+detailX,y+33,(detailW-4)/2,20,Component.translatable("mastery.inspect.card"),()->{ actions=false; rebuildWidgets(); }));
         card.selected=!actions;
-        var toys=addRenderableWidget(new InkButton(x+264,y+33,w-276,17,Component.translatable("mastery.inspect.actions"),()->{ actions=true; rebuildWidgets(); }));
+        var toys=addRenderableWidget(new InkButton(x+detailX+(detailW+4)/2,y+33,(detailW-4)/2,20,Component.translatable("mastery.inspect.actions"),()->{ actions=true; rebuildWidgets(); }));
         toys.selected=actions;
-        addRenderableWidget(new InkButton(x+190,y+h-43,w-202,22,Component.translatable("mastery.coin.play"),()-> {
+        if (actions) addRenderableWidget(new InkButton(x+detailX,y+h-43,detailW,22,Component.translatable("mastery.coin.play_short"),()-> {
             if(coinSession.medal.isEmpty() && !locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id())) coinSession.medal=entry.id();
             minecraft.setScreen(new CoinGameScreen(this,coinSession,false));
         }));
+        var help=addRenderableWidget(new InkButton(x+12,y+h-27,22,18,Component.literal("?"),()->{}));
+        help.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.controls").append("\n").append(Component.translatable("mastery.inspect.touch"))));
         if(!actions) return;
-        addRenderableWidget(new InkButton(x+194, y+145, w-208, 17, Component.translatable("mastery.inspect.reset"), () -> {
+        addRenderableWidget(new InkButton(x+detailX, y+145, detailW, 17, Component.translatable("mastery.inspect.reset"), () -> {
             motion.reset(); zoom=1; effects.clear(); reactionAge=1; lastTap=0;
         }));
-        var flip=addRenderableWidget(new InkButton(x+194,y+63,w-208,17,Component.translatable("mastery.inspect.flip"),this::flip) {
+        var flip=addRenderableWidget(new InkButton(x+detailX,y+63,detailW,17,Component.translatable("mastery.inspect.flip"),this::flip) {
             @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {}
         });
         flip.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.flip_hint")));
-        addRenderableWidget(new InkButton(x+194,y+104,w-208,17,Component.translatable("mastery.inspect.toss"),() -> {
+        var toss=addRenderableWidget(new InkButton(x+detailX,y+104,detailW,17,Component.translatable("mastery.inspect.toss"),() -> {
             turning=false; lastTap=0; motion.toss(); metalSound(1.1f);
         }) { @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {} });
+        toss.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.toss_hint")));
     }
-    private boolean canvas(double mx, double my) { return mx >= x+8 && mx < x+180 && my >= y+30 && my < y+h-37; }
+    private boolean canvas(double mx, double my) { return mx >= x+8 && mx < x+displayW && my >= y+30 && my < y+h-37; }
     private float medalY() { return y+108-motion.lift()*Math.max(4,70-56*zoom); }
     private boolean head(double mx,double my) {
-        float scale=112*zoom/32;
-        return !locked && canvas(mx,my) && MedalPicking.head((float)(mx-x-94)/scale,(float)(my-medalY())/scale,motion.yaw(),motion.pitch(),entry.plant());
+        float scale=Math.min(112,displayW-24)*zoom/32;
+        return !locked && canvas(mx,my) && MedalPicking.head((float)(mx-x-centerX)/scale,(float)(my-medalY())/scale,motion.yaw(),motion.pitch(),entry.plant());
     }
     private boolean medal(double mx,double my) {
-        float scale=112*zoom/32;
-        return MedalPicking.medal((float)(mx-x-94)/scale,(float)(my-medalY())/scale,motion.yaw(),motion.pitch());
+        float scale=Math.min(112,displayW-24)*zoom/32;
+        return MedalPicking.medal((float)(mx-x-centerX)/scale,(float)(my-medalY())/scale,motion.yaw(),motion.pitch());
     }
     private void metalSound(float pitch) { minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.CHAIN_HIT,pitch,.18f)); }
     private void flip() { turning=false; lastTap=0; motion.flip(); metalSound(.95f); }
@@ -123,25 +127,25 @@ public final class TrophyInspectScreen extends Screen {
         coinSession.advance(seconds);
         if(motion.takeLanding()) {
             metalSound(.8f);
-            effects.burst(x+94,y+146,MasteryUi.tierColor(entry.tier()),false);
+            effects.burst(x+centerX,y+146,MasteryUi.tierColor(entry.tier()),false);
         }
-        g.fill(x,y,x+w,y+h,MasteryUi.EDGE); g.fill(x+1,y+1,x+w-1,y+h-1,MasteryUi.PAPER);
-        g.fill(x+7,y+30,x+180,y+h-35,0xFF302D29);
+        MasteryUi.panel(g,x,y,w,h);
+        g.fill(x+7,y+30,x+displayW,y+h-35,0xFF302D29);
         int inset=Math.round(motion.lift()*14), shadowAlpha=Math.round(18*(1-motion.lift()*.4f));
-        for (int i = 0; i < 7; i++) g.fill(x+25+i*3+inset,y+h-53-i/2,x+162-i*3-inset,y+h-47+i/2,shadowAlpha<<24);
+        for (int i = 0; i < 7; i++) g.fill(x+18+i*3+inset,y+h-53-i/2,x+displayW-18-i*3-inset,y+h-47+i/2,shadowAlpha<<24);
         int c = locked ? MasteryUi.MUTED : MasteryUi.tierColor(entry.tier());
         String name = font.plainSubstrByWidth(Component.translatable(entry.nameKey()).getString(), w-106);
         g.drawString(font,name,x+64,y+11,MasteryUi.INK,false);
         // Keep the model inside its display case even at maximum zoom and oblique angles.
-        g.enableScissor(x+8,y+31,x+179,y+h-36);
+        g.enableScissor(x+8,y+31,x+displayW-1,y+h-36);
         float pulse=reactionAge<.65f?1+.12f*(float)Math.exp(-reactionAge*8)*(float)Math.sin(reactionAge*18):1;
-        TrophyMedal.draw(g,visuals,entry,x+94,medalY(),112*zoom,motion.yaw(),motion.pitch(),
+        TrophyMedal.draw(g,visuals,entry,x+centerX,medalY(),Math.min(112,displayW-24)*zoom,motion.yaw(),motion.pitch(),
                 locked ? 0 : motion.headX(),locked ? 0 : motion.headY(),locked,1,ownerName,pulse);
         effects.render(g);
         g.disableScissor();
-        if(!locked) g.drawCenteredString(font,Component.translatable("mastery.inspect.touch"),x+94,y+h-47,
+        if(!locked && canvas(mx,my)) g.drawCenteredString(font,Component.translatable("mastery.inspect.touch"),x+centerX,y+h-47,
                 head(mx,my)?0xFFF0E3C5:0xFFB5AB96);
-        int tx = x+194, tw = w-208;
+        int tx = x+detailX, tw = detailW;
         if(!actions) {
         g.drawWordWrap(font,Component.translatable("mastery.tier",MasteryScreen.roman(entry.tier())),tx,y+61,tw,c);
         g.drawWordWrap(font,Component.translatable(locked ? "mastery.level.locked" : "mastery.inspect.earned"),tx,y+79,tw,MasteryUi.MUTED);
@@ -150,14 +154,9 @@ public final class TrophyInspectScreen extends Screen {
                     MasteryClient.rules().required(entry.tier())),tx,y+102,tw,MasteryUi.INK);
         } else g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.inspect.count.plant" : "mastery.inspect.count.mob",entry.actions()),tx,y+102,tw,MasteryUi.INK);
         if (!entry.plant()) {
-            g.drawWordWrap(font,Component.translatable("mastery.attack",MasteryUi.percent(entry.attackBonus())),tx,y+130,tw,MasteryUi.INK);
-            g.drawWordWrap(font,Component.translatable("mastery.defence",MasteryUi.percent(entry.defenceBonus())),tx,y+153,tw,MasteryUi.INK);
+            MasteryUi.paragraph(g,Component.translatable("mastery.bonuses",MasteryUi.percent(entry.attackBonus()),MasteryUi.percent(entry.defenceBonus())),tx,y+138,tw,2,MasteryUi.ACCENT);
         }
-        } else {
-            g.drawWordWrap(font,Component.translatable("mastery.inspect.flip_hint"),tx,y+84,tw,MasteryUi.MUTED);
-            g.drawWordWrap(font,Component.translatable("mastery.inspect.toss_hint"),tx,y+125,tw,MasteryUi.MUTED);
         }
-        g.drawWordWrap(font,Component.translatable("mastery.inspect.controls"),x+12,y+h-26,165,MasteryUi.MUTED);
         super.render(g,mx,my,dt);
     }
     @Override public boolean isPauseScreen() { return false; }

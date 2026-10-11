@@ -15,6 +15,8 @@ public final class MasteryClient {
     private static final Map<String, TrophyDefinition> CATALOG = new LinkedHashMap<>(), PENDING_CATALOG = new LinkedHashMap<>();
     private static final Map<String, MasteryCatalog.CategoryView> CATEGORIES = new LinkedHashMap<>(), PENDING_CATEGORIES = new LinkedHashMap<>();
     private static TrophyRules rules;
+    private static long revision;
+    public static long revision() { return revision; }
     public static void acceptCatalog(MasteryCatalog packet) {
         if (packet.reset()) { PENDING_CATALOG.clear(); PENDING_CATEGORIES.clear(); }
         packet.entries().forEach(e -> PENDING_CATALOG.put(e.id(), e));
@@ -23,6 +25,7 @@ public final class MasteryClient {
             CATALOG.clear(); CATALOG.putAll(PENDING_CATALOG);
             CATEGORIES.clear(); CATEGORIES.putAll(PENDING_CATEGORIES);
             rules = packet.rules();
+            revision++;
         }
     }
     public static Collection<TrophyDefinition> catalog() { return CATALOG.values(); }
@@ -57,6 +60,7 @@ public final class MasteryClient {
             active = packet.activeResearch(); remaining = packet.remainingTicks(); duration = packet.totalTicks();
             researchUpdated = mc.level == null ? 0 : mc.level.getGameTime();
         }
+        revision++;
         if (packet.open()) {
             var parent = own && packet.selected().isBlank() && (mc.screen instanceof MasteryScreen || mc.screen instanceof TrophyLevelsScreen || mc.screen instanceof TrophyInspectScreen || mc.screen instanceof CoinGameScreen)
                     ? null : mc.screen;
@@ -92,6 +96,7 @@ public final class MasteryClient {
         TrophyChat.clear();
         OWN.clear(); PROFILES.clear(); active = ""; remaining = duration = 0; researchUpdated = 0;
         CATALOG.clear(); CATEGORIES.clear(); PENDING_CATALOG.clear(); PENDING_CATEGORIES.clear(); rules = null;
+        revision++;
     }
     private MasteryClient() {}
 }

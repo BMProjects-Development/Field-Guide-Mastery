@@ -5,6 +5,9 @@ import com.evandev.fieldguide.ModTags;
 import com.evandev.fieldguide.client.ClientFieldGuideManager;
 import com.evandev.fieldguide.entry.EntryResolver;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.world.entity.EntityType;
@@ -15,8 +18,37 @@ import org.bmp.fieldguidemastery.network.EntryView;
 import java.util.*;
 
 public final class MasteryUi {
-    public static final int INK = 0xFF4E3929, MUTED = 0xFF8A785D, ACCENT = 0xFF94652F;
-    public static final int PAPER = 0xFFF0E3C5, EDGE = 0xFFA58A5E;
+    public static final int INK = 0xFF493B2D, MUTED = 0xFF776A56, ACCENT = 0xFF65764C;
+    public static final int PAPER = 0xFFF1E8D2, EDGE = 0xFFAB9875, SURFACE = 0xFFE7DDC5;
+    public static final int TRACK = 0xFFD6CBAF, HOVER = 0x2465764C;
+    public static void panel(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x55000000);
+        g.fill(x, y, x + w, y + h, EDGE);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, PAPER);
+        g.fill(x + 1, y + 1, x + w - 1, y + 26, SURFACE);
+        g.fill(x + 10, y + 26, x + w - 10, y + 27, TRACK);
+    }
+    public static String fit(Font font, String text, int width) {
+        if (font.width(text) <= width) return text;
+        return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))) + "…";
+    }
+    public static void text(GuiGraphics g, Component text, int x, int y, int width, int color) {
+        var font = Minecraft.getInstance().font;
+        g.drawString(font, fit(font, text.getString(), width), x, y, color, false);
+    }
+    /** Reserve a fixed text region so translations cannot collide with the next control. */
+    public static void paragraph(GuiGraphics g, Component text, int x, int y, int width, int lines, int color) {
+        var font = Minecraft.getInstance().font;
+        var wrapped = font.split(text, Math.max(1, width));
+        for (int i = 0; i < Math.min(lines, wrapped.size()); i++) {
+            if (i == lines - 1 && wrapped.size() > lines) g.drawString(font, "…", x, y + i * 11, color, false);
+            else g.drawString(font, wrapped.get(i), x, y + i * 11, color, false);
+        }
+    }
+    public static void progress(GuiGraphics g, int x, int y, int width, float amount, int color) {
+        g.fill(x, y, x + width, y + 4, TRACK);
+        g.fill(x, y, x + Math.round(width * Math.clamp(amount, 0, 1)), y + 4, color);
+    }
     public static int tierColor(int tier) { return 0xFF000000 | org.bmp.fieldguidemastery.progress.TrophyTier.color(tier); }
     public static String percent(double amount) { return String.format(Locale.ROOT, "%.1f", amount * 100); }
     public static boolean studying(EntryView v) { return v != null && v.id().equals(MasteryClient.activeResearch()); }
@@ -40,8 +72,11 @@ public final class MasteryUi {
     public static List<Component> tooltip(EntryView v, boolean expanded) {
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable(v.nameKey()).withStyle(s -> s.withColor(tierColor(v.tier()) & 0xFFFFFF)));
-        if (!expanded) return lines;
         lines.add(stage(v));
+        if (!expanded) {
+            lines.add(Component.translatable("mastery.tooltip.more").withStyle(ChatFormatting.DARK_GRAY));
+            return lines;
+        }
         lines.add(next(v));
         if (MasteryClient.rules() != null) lines.add(Component.translatable("mastery.levels.progress", v.tier(), MasteryClient.rules().levels()).withStyle(ChatFormatting.GRAY));
         if (!v.plant() && v.tier() > 0) {
