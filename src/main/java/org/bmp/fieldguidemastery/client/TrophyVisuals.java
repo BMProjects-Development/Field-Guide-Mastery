@@ -74,7 +74,14 @@ public final class TrophyVisuals {
     private void renderHead(GuiGraphics g, EntryView v, int x, int y, int size, int tint,
                             boolean sculpture, float swingX, float swingY) {
         if (v.milestone() != null) {
-            if (v.milestone().category().isEmpty() && sculpture) TrophyMedal.cup(g, tint);
+            if (v.milestone().category().isEmpty() && sculpture) {
+                g.pose().pushPose();
+                g.pose().translate(0, -2, 6.5f);
+                g.pose().mulPose(Axis.XP.rotationDegrees(swingX)); g.pose().mulPose(Axis.YP.rotationDegrees(swingY));
+                g.pose().translate(0, 2, -6.5f);
+                TrophyMedal.cup(g, tint);
+                g.pose().popPose();
+            }
             else {
                 var icon = v.milestone().category().isEmpty() ? ResourceLocation.parse("fieldguidemastery:textures/gui/icons/trophy.png") : ResourceLocation.tryParse(v.target());
                 if (icon == null) icon = ResourceLocation.parse("fieldguidemastery:textures/gui/icons/trophy.png");

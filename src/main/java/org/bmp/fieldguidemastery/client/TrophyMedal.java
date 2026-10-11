@@ -27,6 +27,12 @@ public final class TrophyMedal {
     }
     public static void draw(GuiGraphics g, TrophyVisuals visuals, EntryView entry, float cx, float cy, float size,
                             float yaw, float pitch, float swingX, float swingY, boolean locked, float opacity, String ownerName, float headScale, float roll) {
+        draw(g,visuals,entry,cx,cy,size,yaw,pitch,swingX,swingY,locked,opacity,ownerName,headScale,roll,0);
+    }
+    /** Optional moving highlights belong to inspection; ordinary medals keep their original finish. */
+    public static void draw(GuiGraphics g, TrophyVisuals visuals, EntryView entry, float cx, float cy, float size,
+                            float yaw, float pitch, float swingX, float swingY, boolean locked, float opacity, String ownerName,
+                            float headScale, float roll, float shine) {
         g.flush(); g.pose().pushPose();
         try {
             g.pose().translate(cx, cy, 260);
@@ -47,6 +53,7 @@ public final class TrophyMedal {
             ring(g, 0, -1, 13.7f, 13.2f, 12.9f, 2.2f, 2.7f, shade(metal, 1.3f));
             ring(g, 0, -1, 11.6f, 11.1f, 10.8f, .1f, 1.2f, shade(metal, .72f));
             ring(g, 0, -1, 10.9f, 10.5f, 0, 0, .15f, shade(metal, .38f));
+            if (shine > 0) highlight(g, 13.7f, 13.2f, 12.9f, 2.72f, yaw, pitch, shine * opacity);
             if (decoration >= 2) for (int side : new int[]{-1, 1}) for (int i = 0; i < Math.min(5, decoration); i++) {
                 g.pose().pushPose();
                 g.pose().translate(side * (12.6f - i * .18f), 7 - i * 3.3f, 2.5f);
@@ -88,6 +95,7 @@ public final class TrophyMedal {
             }
             // Engraved reverse, visible when rotated through 180 degrees.
             g.pose().pushPose(); g.pose().mulPose(Axis.YP.rotationDegrees(180));
+            if (shine > 0) highlight(g, 14.1f, 14.1f, 13.2f, thickness + .22f, -yaw, pitch, shine * opacity);
             String recipient = locked ? Component.translatable("mastery.medal.unclaimed").getString() : ownerName;
             fittedLabel(g, recipient, -5, thickness + .15f, .5f, shade(gold, 1.45f));
             fittedLabel(g, Component.translatable("mastery.medal.rank", TrophyTier.label(tier)).getString(),
@@ -128,6 +136,19 @@ public final class TrophyMedal {
     private static void fittedLabel(GuiGraphics g, String text, float y, float z, float maxScale, int color) {
         float scale = Math.min(maxScale, 22f / Math.max(1, Minecraft.getInstance().font.width(text)));
         label(g, text, 0, y, z, scale, color);
+    }
+    private static void highlight(GuiGraphics g, float rx, float ry, float inner, float z, float yaw, float pitch, float strength) {
+        float ratio = inner / rx;
+        double light = Math.toRadians(yaw * 1.7f + pitch * .7f - 125);
+        for (int i = 0; i < SIDES; i++) {
+            double a = (i + .5) * Math.PI * 2 / SIDES, b = (i + 1.5) * Math.PI * 2 / SIDES;
+            float sparkle = (float)Math.pow(Math.max(0, Math.cos((a+b)/2 - light)), 10);
+            if (sparkle < .025f) continue;
+            float ax = (float)Math.cos(a)*rx, ay = (float)Math.sin(a)*ry;
+            float bx = (float)Math.cos(b)*rx, by = (float)Math.sin(b)*ry;
+            quad(g,color(0xFFF1CF,strength*sparkle*.85f),0,0,1,
+                    ax,ay-1,z,bx,by-1,z,bx*ratio,by*ratio-1,z,ax*ratio,ay*ratio-1,z);
+        }
     }
     private static void label(GuiGraphics g, String text, float x, float y, float z, float scale, int color) {
         g.pose().pushPose(); g.pose().translate(x, y, z); g.pose().scale(scale, scale, scale);

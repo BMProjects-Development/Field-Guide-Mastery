@@ -22,4 +22,11 @@ class MedalPickingTest {
         assertFalse(MedalPicking.head(0,11,0,0,false));
         assertFalse(MedalPicking.medal(30,30,0,0));
     }
+    @Test void wobblingMedalUsesRollInItsPickingTransform() {
+        var center=new Matrix4f().rotateX((float)Math.toRadians(-24)).rotateY((float)Math.toRadians(50)).rotateZ((float)Math.toRadians(9))
+                .transformPosition(new Vector3f(0,-2,6.5f));
+        assertTrue(MedalPicking.head(center.x,center.y,50,-24,9,false));
+        assertFalse(MedalPicking.head(0,-2,180,0,9,false));
+        assertTrue(MedalPicking.medal(center.x,center.y,50,-24,9));
+    }
 }

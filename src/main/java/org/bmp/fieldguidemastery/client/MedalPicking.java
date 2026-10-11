@@ -6,7 +6,10 @@ import org.joml.Vector3f;
 /** Orthographic picking in medal-local units; the plate occludes the head from behind. */
 public final class MedalPicking {
     public static boolean head(float x, float y, float yaw, float pitch, boolean plant) {
-        var inverse = rotation(yaw, pitch).invert();
+        return head(x,y,yaw,pitch,0,plant);
+    }
+    public static boolean head(float x, float y, float yaw, float pitch, float roll, boolean plant) {
+        var inverse = rotation(yaw, pitch, roll).invert();
         var origin = inverse.transformPosition(new Vector3f(x, y, 100));
         var direction = inverse.transformDirection(new Vector3f(0, 0, -1));
         float half = plant ? 6 : 5;
@@ -15,12 +18,15 @@ public final class MedalPicking {
         return Float.isFinite(head) && head < plate;
     }
     public static boolean medal(float x, float y, float yaw, float pitch) {
-        var inverse = rotation(yaw, pitch).invert();
+        return medal(x,y,yaw,pitch,0);
+    }
+    public static boolean medal(float x, float y, float yaw, float pitch, float roll) {
+        var inverse = rotation(yaw, pitch, roll).invert();
         return Float.isFinite(hit(inverse.transformPosition(new Vector3f(x,y,100)),
                 inverse.transformDirection(new Vector3f(0,0,-1)), -16,-16,-4.5f,16,16,11.5f));
     }
-    private static Matrix4f rotation(float yaw, float pitch) {
-        return new Matrix4f().rotateX((float)Math.toRadians(pitch)).rotateY((float)Math.toRadians(yaw));
+    private static Matrix4f rotation(float yaw, float pitch, float roll) {
+        return new Matrix4f().rotateX((float)Math.toRadians(pitch)).rotateY((float)Math.toRadians(yaw)).rotateZ((float)Math.toRadians(roll));
     }
     private static float hit(Vector3f origin, Vector3f direction, float x1,float y1,float z1,float x2,float y2,float z2) {
         float near = 0, far = Float.POSITIVE_INFINITY;
