@@ -46,8 +46,15 @@ public final class MasteryUi {
         }
     }
     public static void progress(GuiGraphics g, int x, int y, int width, float amount, int color) {
-        g.fill(x, y, x + width, y + 4, TRACK);
-        g.fill(x, y, x + Math.round(width * Math.clamp(amount, 0, 1)), y + 4, color);
+        var font = Minecraft.getInstance().font;
+        float normalized = Float.isNaN(amount) ? 0 : Math.clamp(amount, 0, 1);
+        int percentage = normalized >= 1 ? 100 : (int) (normalized * 100);
+        String label = percentage + "%";
+        // A fixed label slot keeps the bar still as the number of digits changes.
+        int barWidth = Math.max(0, width - font.width("100%") - 6);
+        g.fill(x, y, x + barWidth, y + 4, TRACK);
+        g.fill(x, y, x + Math.round(barWidth * normalized), y + 4, color);
+        g.drawString(font, label, x + width - font.width(label), y - 2, INK, false);
     }
     public static int tierColor(int tier) { return 0xFF000000 | org.bmp.fieldguidemastery.progress.TrophyTier.color(tier); }
     public static int medalColor(EntryView entry) { return 0xFF000000 | entry.color(); }

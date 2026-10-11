@@ -234,8 +234,7 @@ public final class MasteryScreen extends Screen {
         long max = v.milestone() != null ? v.required() : MasteryClient.rules() == null ? 0 : MasteryClient.rules().levels();
         long value = v.milestone() != null ? Math.min(v.actions(), max) : v.tier();
         MasteryUi.text(g, Component.literal(value + " / " + max), x + bw - 151, ry + 4, 43, MasteryUi.INK);
-        int filled = max == 0 ? 0 : (int) (91 * Math.min(1, value / (double) max));
-        g.fill(x + bw - 106, ry + 6, x + bw - 15, ry + 10, 0xFFCEBE9D); g.fill(x + bw - 106, ry + 6, x + bw - 106 + filled, ry + 10, color);
+        MasteryUi.progress(g, x + bw - 106, ry + 6, 91, max == 0 ? 0 : value / (float) max, color);
     }
     private void renderCard(GuiGraphics g) {
         EntryView v = selected(); if (v == null) return; int dx = x + 118, dw = w - 130;
@@ -267,7 +266,7 @@ public final class MasteryScreen extends Screen {
         long target = v.tier() == 0 ? v.required() : v.nextThreshold();
         float amount = target == 0 ? 1 : Math.min(1, v.actions() / (float) target); if (own() && MasteryUi.studying(v)) amount = MasteryClient.researchProgress();
         MasteryUi.progress(g, dx, y + 119, dw, amount, MasteryUi.ACCENT);
-        Component progress = own() && MasteryUi.studying(v) ? Component.translatable("mastery.research_percent", Math.round(amount * 100))
+        Component progress = own() && MasteryUi.studying(v) ? Component.empty()
                 : v.tier() > 0 ? v.nextThreshold() == 0 ? Component.translatable("mastery.card.mastered") : MasteryUi.next(v)
                 : own() && MasteryClient.researching() ? Component.translatable("mastery.card.busy")
                 : Component.translatable(v.actions() >= v.required() ? "mastery.card.start" : "mastery.card.practice");
