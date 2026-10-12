@@ -35,7 +35,7 @@ public final class TrickRecords {
                     throw new IllegalArgumentException("Invalid player");
                 for (var b : p.best.entrySet()) if (b.getKey() == null || b.getValue() == null || b.getValue().score() < 0
                         || b.getValue().combo() < 0 || b.getValue().perfects() < 0) throw new IllegalArgumentException("Invalid best");
-                if (!TrickCosmetics.unlocked(p.cosmetic, unlocked(p))) throw new IllegalArgumentException("Locked cosmetic");
+                if (!TrickCosmetics.unlocked(p.cosmetic, Arrays.stream(TrickRun.Mode.values()).map(m->p.best.getOrDefault(m,EMPTY)).toList())) throw new IllegalArgumentException("Locked cosmetic");
             }
             data = loaded;
         } catch (Exception e) {
@@ -49,6 +49,7 @@ public final class TrickRecords {
     public int cosmetic(UUID id) { Player p = data.players.get(id); return p == null ? 0 : p.cosmetic; }
     public int learned(UUID id) { Player p = data.players.get(id); return p == null ? 0 : p.learned; }
     public int unlocked(UUID id) { Player p = data.players.get(id); return p == null ? 0 : unlocked(p); }
+    public int unlockedCount(UUID id) { return TrickCosmetics.unlockedCount(bests(id)); }
     private static int unlocked(Player p) { return p.best.entrySet().stream().mapToInt(e -> TrickRun.cosmeticLevel(e.getKey(), e.getValue().score())).max().orElse(0); }
     public boolean record(UUID id, TrickRun run) {
         if (!writable || !run.finished()) return false;
@@ -62,7 +63,7 @@ public final class TrickRecords {
         dirty = true; return run.score() > old.score() || (run.score()==old.score() && run.perfects()>old.perfects());
     }
     public void select(UUID id, int cosmetic) {
-        if (!writable || !TrickCosmetics.unlocked(cosmetic, unlocked(id))) return;
+        if (!writable || !TrickCosmetics.unlocked(cosmetic, bests(id))) return;
         data.players.computeIfAbsent(id, ignored -> new Player()).cosmetic = cosmetic; dirty = true;
     }
     public boolean save() {

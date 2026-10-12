@@ -92,10 +92,10 @@ public final class TrickServer {
             // Wall time is independent of server TPS. Tolerance covers frame and packet scheduling.
             if(replay.ticks()/(double)TrickRun.HZ > (now-s.started())/1e9+.25) throw new IllegalArgumentException("Accelerated replay");
             if((now-s.started())/1e9 > replay.ticks()/(double)TrickRun.HZ+5) throw new IllegalArgumentException("Stale replay");
-            int unlocked=records.unlocked(p.getUUID()); boolean improved=records.record(p.getUUID(),replay);
+            int unlocked=records.unlockedCount(p.getUUID()); boolean improved=records.record(p.getUUID(),replay);
             boolean saved=records.save();
             LAST.put(p.getUUID(),new Result(s.screen(),s.mode(),new TrickRecords.Best(replay.score(),replay.bestCombo(),replay.perfects()),s.medal()));
-            String notice=records.unlocked(p.getUUID())>unlocked?"mastery.tricks.unlocked":"";
+            String notice=records.unlockedCount(p.getUUID())>unlocked?"mastery.tricks.unlocked":"";
             if(s.challenge()!=null) {
                 boolean met=replay.score()>=s.challenge().score();
                 notice=met?"mastery.tricks.challenge_met":"mastery.tricks.challenge_retry";

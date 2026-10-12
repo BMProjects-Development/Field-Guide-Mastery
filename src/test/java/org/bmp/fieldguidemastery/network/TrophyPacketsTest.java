@@ -26,6 +26,15 @@ class TrophyPacketsTest {
                 List.of(new CoinState.Player(UUID.randomUUID(),"Игрок",42,5)),List.of()));
         for(var action:CoinAction.Action.values()) roundTrip(CoinAction.CODEC,new CoinAction(action,UUID.randomUUID(),mob.id(),true));
     }
+    @Test void tossSeedsAndLongerFlightsSurviveTransportIncludingRareOutcomes() {
+        for(long seed:new long[]{1,-507,1968,4212,Long.MIN_VALUE}) {
+            var profile=org.bmp.fieldguidemastery.game.CoinToss.profile(seed);
+            roundTrip(CoinState.CODEC,new CoinState(CoinState.Phase.FLIPPING,false,UUID.randomUUID(),UUID.randomUUID(),"Друг",mob,"Владелец",
+                    true,false,12,5,"",profile.ticks(),List.of(),List.of(),seed));
+        }
+        assertThrows(IllegalArgumentException.class,()->new CoinState(CoinState.Phase.FLIPPING,false,UUID.randomUUID(),UUID.randomUUID(),"",null,"",
+                false,false,0,0,"",65,List.of(),List.of(),1));
+    }
     private final EntryView mob = new EntryView("entity:minecraft/zombie", "entity:minecraft/zombie",
             "entity.minecraft.zombie", false, Long.MAX_VALUE, 1, 7, 3, 0, .05, .04);
     private final EntryView plant = new EntryView("block:minecraft/dandelion", "block:minecraft/dandelion",

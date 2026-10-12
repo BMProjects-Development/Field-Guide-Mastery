@@ -8,6 +8,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import org.bmp.fieldguidemastery.network.*;
+import org.bmp.fieldguidemastery.game.CoinToss;
 import java.util.*;
 
 public final class CoinGameScreen extends JournalScreen {
@@ -15,6 +16,7 @@ public final class CoinGameScreen extends JournalScreen {
     private final CoinSession session;
     private final TrophyVisuals visuals=new TrophyVisuals();
     private final CoinFlight networkFlight=new CoinFlight();
+    private final TrophyToyEffects particles=new TrophyToyEffects();
     private CoinState state;
     private UUID animated=CoinAction.NONE, opponent=CoinAction.NONE;
     private boolean network, picking, ranking, choiceHeads=true, networkLanded;
@@ -73,7 +75,7 @@ public final class CoinGameScreen extends JournalScreen {
         if(!network) {
             var toss=button(rightX,h-26,rightW,"mastery.coin.toss",()->{
                 if(selected()==null || session.flight.active()) return;
-                session.toss(minecraft.level.random.nextBoolean()); sound(true); rebuild();
+                particles.clear(); session.toss(minecraft.level.random.nextBoolean(),minecraft.level.random.nextLong()); sound(true); rebuild();
             }); toss.active=selected()!=null && !session.flight.active();
             toss.primary();
         } else if(state==null) {
@@ -157,27 +159,37 @@ public final class CoinGameScreen extends JournalScreen {
         if(!network || minecraft==null) return;
         boolean newToss=(packet.phase()==CoinState.Phase.FLIPPING || packet.phase()==CoinState.Phase.RESULT) && !animated.equals(packet.match());
         if(newToss) {
-            animated=packet.match(); networkLanded=false; networkFlight.start();
+            animated=packet.match(); networkLanded=false; particles.clear(); networkFlight.start(packet.tossSeed());
             if(packet.phase()==CoinState.Phase.FLIPPING) sound(true);
             lastFrame=System.nanoTime();
         }
         if(packet.phase()==CoinState.Phase.FLIPPING || packet.phase()==CoinState.Phase.RESULT) networkFlight.result(packet.resultHeads());
         if(newToss) {
-            networkFlight.advance(Math.max(0,CoinFlight.DURATION-packet.remainingTicks()/20d));
+            networkFlight.advance(Math.max(0,networkFlight.ticks()/20d-packet.remainingTicks()/20d));
             if(packet.phase()==CoinState.Phase.RESULT) networkFlight.takeImpact();
         }
-        if(packet.phase()==CoinState.Phase.FLIPPING) networkFlight.catchUp(Math.max(0,CoinFlight.DURATION-packet.remainingTicks()/20d));
+        if(packet.phase()==CoinState.Phase.FLIPPING) networkFlight.catchUp(Math.max(0,networkFlight.ticks()/20d-packet.remainingTicks()/20d));
         if(packet.phase()!=CoinState.Phase.LOBBY) picking=false;
         rebuild();
     }
     private void sound(boolean launch) { minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.CHAIN_HIT,launch?1.35f:.75f,.22f)); }
+    private void landed(CoinFlight flight) {
+        if(flight.outcome()==CoinToss.Outcome.NORMAL) return;
+        boolean edge=flight.outcome()==CoinToss.Outcome.EDGE;
+        particles.style(edge?7:1);
+        particles.ring(x+coinX,y+(edge?145:159),edge?0xFFBDD5FF:0xFFD99A62,edge?26:15,true);
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(edge?SoundEvents.AMETHYST_BLOCK_CHIME:SoundEvents.SLIME_BLOCK_FALL,edge?1.6f:.65f,.55f));
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(edge?SoundEvents.BELL_RESONATE:SoundEvents.ITEM_BREAK,edge?1.4f:1.25f,.25f));
+    }
+    private static String rareKey(CoinFlight flight) { return flight.outcome()==CoinToss.Outcome.EDGE?"mastery.coin.edge":"mastery.coin.fumble"; }
     @Override protected void renderJournal(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
         long now=System.nanoTime(); double elapsed=Math.max(0,(now-lastFrame)/1_000_000_000d); lastFrame=now;
-        if(!network && session.advance(elapsed)) rebuild();
+        particles.advance((float)elapsed);
+        if(!network && session.advance(elapsed)) { landed(session.flight); rebuild(); }
         if(network) {
             networkFlight.advance(elapsed);
-            if(networkFlight.takeLanding()) { networkLanded=true; rebuild(); }
+            if(networkFlight.takeLanding()) { networkLanded=true; landed(networkFlight); rebuild(); }
         }
         MasteryUi.panel(g,x,y,w,h);
         g.drawString(font,title,x+(w-font.width(title))/2,y+11,MasteryUi.INK,false);
@@ -199,8 +211,10 @@ public final class CoinGameScreen extends JournalScreen {
         journalScissor(g,x+16,y+62,x+rightX-16,y+h-36);
         if(coin!=null) TrophyCoin.draw(g,visuals,coin,owner,x+coinX,y+159,68,flight);
         else g.drawCenteredString(font,Component.translatable("mastery.coin.no_medals_short"),x+coinX,y+123,0xFFB5AB96);
+        particles.render(g);
         endJournalScissor(g);
         if(flight.thrown()) g.drawCenteredString(font,flight.active()?Component.translatable(flight.settling()?"mastery.coin.settling":"mastery.coin.flying"):
+                flight.outcome()!=CoinToss.Outcome.NORMAL?Component.translatable(rareKey(flight)):
                 Component.translatable("mastery.coin.result",Component.translatable(flight.heads()?"mastery.coin.heads":"mastery.coin.tails")),x+coinX,y+66,0xFFF0E3C5);
         if(coin!=null) g.drawCenteredString(font,font.plainSubstrByWidth(coin.displayName().getString(),rightX-28),x+coinX,y+h-42,MasteryUi.medalColor(coin));
         int tx=x+rightX,tw=rightW;
@@ -209,8 +223,9 @@ public final class CoinGameScreen extends JournalScreen {
             MasteryUi.card(g,tx,y+h-73,tw,32);
             g.drawWordWrap(font,Component.translatable("mastery.coin.solo_help"),tx,y+64,tw,MasteryUi.INK);
             if(session.played && !session.flight.active()) {
-                var result=Component.translatable(session.won?"mastery.coin.win":"mastery.coin.loss");
-                g.drawString(font,result,tx+(tw-font.width(result))/2,y+146,session.won?0xFF597A45:MasteryUi.ACCENT,false);
+                var result=Component.translatable(flight.outcome()!=CoinToss.Outcome.NORMAL?"mastery.coin.draw":session.won?"mastery.coin.win":"mastery.coin.loss");
+                g.drawString(font,result,tx+(tw-font.width(result))/2,y+141,session.won?0xFF597A45:MasteryUi.ACCENT,false);
+                if(flight.outcome()!=CoinToss.Outcome.NORMAL) MasteryUi.text(g,Component.translatable("mastery.coin.no_score"),tx,y+153,tw,MasteryUi.MUTED);
             }
             MasteryUi.text(g,Component.translatable("mastery.coin.score",session.wins,session.losses),tx+6,y+h-67,tw-12,MasteryUi.INK);
             MasteryUi.text(g,Component.translatable("mastery.coin.streak",session.streak),tx+6,y+h-54,tw-12,MasteryUi.MUTED);
@@ -224,10 +239,12 @@ public final class CoinGameScreen extends JournalScreen {
                 String key=switch(state.phase()) {
                     case WAITING -> "mastery.coin.waiting"; case INVITED -> "mastery.coin.accept_help";
                     case FLIPPING -> "mastery.coin.flying";
-                    case RESULT -> networkLanded?(state.choiceHeads()==state.resultHeads()?"mastery.coin.win":"mastery.coin.loss"):"mastery.coin.flying";
+                    case RESULT -> networkLanded?(flight.outcome()!=CoinToss.Outcome.NORMAL?"mastery.coin.draw":state.choiceHeads()==state.resultHeads()?"mastery.coin.win":"mastery.coin.loss"):"mastery.coin.flying";
                     default -> "";
                 };
                 MasteryUi.paragraph(g,Component.translatable(key),tx,y+110,tw,2,MasteryUi.ACCENT);
+                if(state.phase()==CoinState.Phase.RESULT && networkLanded && flight.outcome()!=CoinToss.Outcome.NORMAL)
+                    MasteryUi.paragraph(g,Component.translatable(rareKey(flight)+"_help"),tx,y+138,tw,2,MasteryUi.MUTED);
             }
             if(state.phase()!=CoinState.Phase.INVITED) MasteryUi.text(g,Component.translatable("mastery.coin.world_score",state.wins(),state.losses()),tx,y+h-53,tw,MasteryUi.INK);
         }

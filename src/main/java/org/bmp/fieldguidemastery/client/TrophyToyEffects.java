@@ -92,4 +92,13 @@ final class TrophyToyEffects {
         g.fill(x-2,y,x+1,y+2,color); g.fill(x,y-2,x+2,y+1,color);
         g.fill(x-1,y+2,x,y+3,color);
     }
+    static void token(GuiGraphics g,int x,int y,int style,int color) {
+        if(style==4) leaf(g,x,y,color);
+        else if(style==5) diamond(g,x,y,3,color);
+        else if(style==2 || style==6) for(int i=0;i<10;i++) {
+            double a=i*Math.PI/5; int px=x+(int)Math.round(Math.cos(a)*(style==6?i*.4:4)),py=y+(int)Math.round(Math.sin(a)*3);
+            g.fill(px,py,px+1,py+1,color);
+        }
+        else { star(g,x,y,3,color); if(style==7 || style==3) { star(g,x-4,y+3,1,color); star(g,x+4,y-3,1,color); } }
+    }
 }

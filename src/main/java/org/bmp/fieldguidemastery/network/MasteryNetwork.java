@@ -6,7 +6,7 @@ import org.bmp.fieldguidemastery.client.MasteryClient;
 import org.bmp.fieldguidemastery.server.MasteryServer;
 public final class MasteryNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("10");
+        var registrar = event.registrar("11");
         registrar.playToClient(TrickState.TYPE,TrickState.CODEC,
                 (packet,context) -> org.bmp.fieldguidemastery.client.TrickClient.accept(packet));
         registrar.playToServer(TrickAction.TYPE,TrickAction.CODEC,(packet,context) -> {

@@ -4,6 +4,26 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CoinFlightTest {
+    @Test void seededFlightsRemainFrameIndependentAndLandOnTheirCommittedFace() {
+        for(long seed:new long[]{1,42,99,-507,Long.MIN_VALUE}) for(boolean heads:new boolean[]{false,true}) {
+            var a=new CoinFlight(); var b=new CoinFlight(); a.start(seed); b.start(seed); a.result(heads); b.result(heads);
+            a.advance(.7); for(int i=0;i<70;i++) b.advance(.01);
+            assertEquals(a.yaw(),b.yaw(),.02); assertEquals(a.lift(),b.lift(),.001);
+            a.catchUp(a.ticks()/20d); b.advance(5);
+            assertFalse(a.active()); assertFalse(b.active()); assertEquals(a.yaw(),b.yaw(),.001);
+            assertEquals(heads?1:-1,Math.cos(Math.toRadians(a.yaw())),.0001);
+        }
+    }
+    @Test void rareResultsHaveDistinctPosesAndNeverAlterWinsLossesOrStreaks() {
+        var session=new CoinSession(); session.toss(true); session.advance(3);
+        for(long seed:new long[]{1968,4212}) {
+            session.toss(false,seed); session.advance(5); assertTrue(session.played);
+            assertEquals(1,session.wins); assertEquals(0,session.losses); assertEquals(1,session.streak);
+            assertFalse(session.flight.takeLanding()); session.advance(5); assertEquals(1,session.wins);
+        }
+        assertEquals(CoinFlight.FLOOR_PITCH-90,session.flight.pitch()); assertTrue(session.flight.lift()>.2);
+        session.toss(false); session.advance(3); assertEquals(1,session.losses); assertEquals(0,session.streak);
+    }
     @Test void bothSidesLandFlatAndScoreOnlyOnce() {
         for(boolean heads:new boolean[]{false,true}) {
             var session=new CoinSession(); session.toss(heads);

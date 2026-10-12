@@ -45,6 +45,14 @@ class TrickRecordsTest {
         reload.select(id,7); assertEquals(7,reload.cosmetic(id)); assertTrue(reload.save());
         assertEquals(7,new TrickRecords(file).cosmetic(id));
     }
+    @Test void allFormerlyEquippedStylesRemainLoadableAtTheirOldRequirements() throws Exception {
+        int[] oldPoints={0,100,350,800,100,350,800,800};
+        for(int style=0;style<oldPoints.length;style++) {
+            UUID id=UUID.randomUUID(); Path file=root.resolve("legacy-"+style+".json");
+            Files.writeString(file,"{\"version\":1,\"players\":{\""+id+"\":{\"best\":{\"CATCH\":{\"score\":"+oldPoints[style]+",\"combo\":0,\"perfects\":0}},\"cosmetic\":"+style+"}}}");
+            var store=new TrickRecords(file); assertTrue(store.writable()); assertEquals(style,store.cosmetic(id));
+        }
+    }
     @Test void balancePrecisionBelongsToTheBestHoldRatherThanAnUnrelatedShortAttempt() {
         UUID id=UUID.randomUUID(); TrickRecords store=new TrickRecords(root.resolve("records.json"));
         TrickRun shortHold=balance(180,0),longHold=balance(TrickRun.LIMIT,.4);

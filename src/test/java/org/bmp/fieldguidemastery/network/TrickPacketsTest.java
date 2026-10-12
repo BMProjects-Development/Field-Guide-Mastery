@@ -41,8 +41,9 @@ class TrickPacketsTest {
     }
     @Test void alternativeCosmeticsRoundTripAndLockedOrInvalidChoicesAreRejected() {
         for(int effect=0;effect<TrickCosmetics.COUNT;effect++) {
+            int score=TrickCosmetics.required(effect,TrickRun.Mode.BALANCE);
             var state=new TrickState(TrickState.Phase.LOBBY,false,UUID.randomUUID(),CoinAction.NONE,TrickRun.Mode.CATCH,null,
-                    List.of(TrickRecords.EMPTY,TrickRecords.EMPTY,TrickRecords.EMPTY),effect,TrickCosmetics.level(effect),0,
+                    List.of(new TrickRecords.Best(score,0,0),TrickRecords.EMPTY,TrickRecords.EMPTY),effect,TrickRun.cosmeticLevel(TrickRun.Mode.BALANCE,score),0,
                     null,false,"",List.of(),CoinAction.NONE,"",0);
             var b=new FriendlyByteBuf(Unpooled.buffer());
             try { TrickState.CODEC.encode(b,state); assertEquals(state,TrickState.CODEC.decode(b)); }

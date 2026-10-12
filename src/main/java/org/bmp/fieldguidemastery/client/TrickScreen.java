@@ -98,7 +98,7 @@ public final class TrickScreen extends JournalScreen {
     }
     public void chooseEffect(int effect) {
         if(state==null || waiting || running() || submitting) return;
-        if(!TrickCosmetics.unlocked(effect,state.unlocked())) return;
+        if(!TrickCosmetics.unlocked(effect,state.bests())) return;
         request(TrickAction.Action.STYLE,challenge(),effect,new byte[0]); refreshWidgets();
     }
     private void invite() {
@@ -112,7 +112,7 @@ public final class TrickScreen extends JournalScreen {
         start.setMessage(tr(waiting||submitting?"waiting":run!=null&&run.finished()||state!=null&&state.phase()==TrickState.Phase.RESULT?"retry":"start"));
         guide.active=rules.active=idle;
         style.active=idle && state!=null;
-        style.setMessage(tr("effects.open",TrickCosmetics.unlockedCount(state==null?0:state.unlocked()),TrickCosmetics.COUNT));
+        style.setMessage(tr("effects.open",state==null?1:TrickCosmetics.unlockedCount(state.bests()),TrickCosmetics.COUNT));
         for(int i=0;i<tabs.size();i++) { tabs.get(i).active=idle; tabs.get(i).selected=i==mode.ordinal(); }
         boolean result=idle && state!=null && state.phase()==TrickState.Phase.RESULT && state.result()!=null;
         player.visible=invite.visible=result;
@@ -171,8 +171,8 @@ public final class TrickScreen extends JournalScreen {
             MasteryUi.text(g,tr("goal",TrickRun.format(mode,state.targetScore())),detailX,y+153,detailW,MasteryUi.ACCENT);
             MasteryUi.text(g,Component.literal(state.challenger()),detailX,y+166,detailW,MasteryUi.MUTED);
         } else if(state!=null && state.phase()!=TrickState.Phase.RESULT) {
-            int level=state.unlocked();
-            MasteryUi.paragraph(g,level==3?tr("all_unlocked"):tr("next_style",TrickRun.format(mode,TrickRun.thresholds(mode)[level])),detailX,y+153,detailW,2,MasteryUi.MUTED);
+            int target=TrickCosmetics.nextScore(mode,state.bests());
+            MasteryUi.paragraph(g,target==0?tr("all_unlocked"):tr("next_style",TrickRun.format(mode,target)),detailX,y+153,detailW,2,MasteryUi.MUTED);
         }
         super.renderJournal(g,mx,my,dt);
         if(state!=null && mx>=detailX && mx<detailX+detailW && my>=y+120 && my<y+132) {
