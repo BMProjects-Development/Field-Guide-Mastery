@@ -42,11 +42,11 @@ public final class TrophyInspectScreen extends JournalScreen {
     @Override protected void init() {
         prepareJournal();
         w = JOURNAL_WIDTH; h = JOURNAL_HEIGHT; x = (width-w)/2; y = (height-h)/2;
-        displayW = Math.min(180, w / 2 - 6); detailX = displayW + 14; detailW = w - detailX - 12; centerX = (displayW + 8) / 2;
+        displayW = w / 2 - 4; detailX = displayW + 12; detailW = w - detailX - 18; centerX = (displayW + 12) / 2;
         turning = false; lastFrame = System.nanoTime();
         clearWidgets();
-        addRenderableWidget(new InkButton(x+8, y+7, 51, 17, Component.translatable("mastery.inspect.back"), this::onClose));
-        addRenderableWidget(new InkButton(x+w-23, y+7, 16, 16, Component.literal("×"), this::onClose));
+        addRenderableWidget(new InkButton(x+12, y+6, 51, 18, Component.translatable("mastery.inspect.back"), this::onClose));
+        addRenderableWidget(new InkButton(x+w-28, y+6, 16, 16, Component.literal("×"), this::onClose));
         var card=addRenderableWidget(new InkButton(x+detailX,y+33,(detailW-4)/2,20,Component.translatable("mastery.inspect.card"),()->{ actions=false; rebuildWidgets(); }));
         card.selected=!actions;
         var toys=addRenderableWidget(new InkButton(x+detailX+(detailW+4)/2,y+33,(detailW-4)/2,20,Component.translatable("mastery.inspect.actions"),()->{ actions=true; rebuildWidgets(); }));
@@ -170,14 +170,18 @@ public final class TrophyInspectScreen extends JournalScreen {
         }
         previousYaw=motion.yaw();
         MasteryUi.panel(g,x,y,w,h);
-        g.fill(x+7,y+30,x+displayW,y+h-35,0xFF302D29);
+        MasteryUi.displayCase(g,x+12,y+30,displayW-12,h-65);
+        MasteryUi.card(g,x+detailX-6,y+57,detailW+12,actions?89:140);
+        if(actions) {
+            MasteryUi.card(g,x+detailX-6,y+183,detailW+12,28);
+        } else MasteryUi.divider(g,x+detailX,y+95,detailW);
         int inset=Math.round(motion.lift()*14), shadowAlpha=Math.round(18*(1-motion.lift()*.4f));
         for (int i = 0; i < 7; i++) g.fill(x+18+i*3+inset,y+h-53-i/2,x+displayW-18-i*3-inset,y+h-47+i/2,shadowAlpha<<24);
         int c = locked ? MasteryUi.MUTED : MasteryUi.medalColor(entry);
-        String name = font.plainSubstrByWidth(entry.displayName().getString(), w-106);
-        g.drawString(font,name,x+64,y+11,MasteryUi.INK,false);
+        String name = font.plainSubstrByWidth(entry.displayName().getString(), w-111);
+        g.drawString(font,name,x+69,y+11,MasteryUi.INK,false);
         // Keep the model inside its display case even at maximum zoom and oblique angles.
-        journalScissor(g,x+8,y+31,x+displayW-1,y+h-36);
+        journalScissor(g,x+16,y+34,x+displayW-4,y+h-39);
         TrophyMedal.draw(g,visuals,entry,x+centerX,medalY(),medalSize(),motion.yaw(),motion.pitch(),
                 locked ? 0 : motion.headX(),locked ? 0 : motion.headY(),locked,1,ownerName,locked?1:motion.headScale(),motion.roll(),
                 locked?.15f:.3f+motion.glow()*.7f);
@@ -190,7 +194,7 @@ public final class TrophyInspectScreen extends JournalScreen {
         }
         int tx = x+detailX, tw = detailW;
         if(!actions) {
-        g.drawWordWrap(font,Component.translatable("mastery.tier",MasteryScreen.roman(entry.tier())),tx,y+61,tw,c);
+        g.drawWordWrap(font,Component.translatable("mastery.tier",MasteryScreen.roman(entry.milestone() == null ? entry.tier() : entry.milestone().tier())),tx,y+61,tw,c);
         g.drawWordWrap(font,Component.translatable(locked ? "mastery.level.locked" : "mastery.inspect.earned"),tx,y+79,tw,MasteryUi.MUTED);
         if (entry.milestone() != null) {
             MasteryUi.paragraph(g, entry.collectionRequirement(), tx, y+102, tw, 5, MasteryUi.INK);
@@ -199,8 +203,8 @@ public final class TrophyInspectScreen extends JournalScreen {
             g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.level.require.plant" : "mastery.level.require.mob",
                     entry.boss() ? org.bmp.fieldguidemastery.progress.BossRules.required(entry.tier()) : MasteryClient.rules().required(entry.tier())),tx,y+102,tw,MasteryUi.INK);
         } else g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.inspect.count.plant" : "mastery.inspect.count.mob",entry.actions()),tx,y+102,tw,MasteryUi.INK);
-        if (!entry.plant()) {
-            MasteryUi.paragraph(g,Component.translatable("mastery.bonuses",MasteryUi.percent(entry.attackBonus()),MasteryUi.percent(entry.defenceBonus())),tx,y+138,tw,2,MasteryUi.ACCENT);
+        if (!entry.plant() && entry.milestone() == null) {
+            MasteryUi.bonuses(g,tx,y+151,tw,entry.attackBonus(),entry.defenceBonus());
         }
         }
         super.renderJournal(g,mx,my,dt);

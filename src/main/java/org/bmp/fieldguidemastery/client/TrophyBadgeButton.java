@@ -25,7 +25,9 @@ public final class TrophyBadgeButton extends InkButton {
     @Override protected void renderWidget(GuiGraphics g, int mx, int my, float partialTick) {
         if (view == null) return;
         boolean lit = isHoveredOrFocused();
-        g.fill(getX(), getY(), getX() + width, getY() + height, lit ? MasteryUi.HOVER : 0x148A785D);
+        MasteryUi.card(g, getX(), getY(), width, height);
+        if (lit) g.fill(getX() + 2, getY() + 2, getX() + width - 3, getY() + height - 4, MasteryUi.HOVER);
+        g.fill(getX() + 5, getY() + 31, getX() + width - 6, getY() + 32, MasteryUi.TRACK);
         int iconX = getX() + (width - 30) / 2;
         if (view.tier() == 0) TrophyEmblem.drawLocked(g, visuals, view, iconX, getY() + 1, false);
         else TrophyEmblem.draw(g, visuals, view, iconX, getY() + 1, false);

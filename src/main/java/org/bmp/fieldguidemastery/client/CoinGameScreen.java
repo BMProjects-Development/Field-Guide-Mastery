@@ -28,7 +28,7 @@ public final class CoinGameScreen extends JournalScreen {
     @Override protected void init() {
         prepareJournal();
         w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2;
-        rightX=w/2+6; rightW=w-rightX-12; coinX=(rightX-4)/2;
+        rightX=w/2+8; rightW=w-rightX-18; coinX=rightX/2;
         lastFrame=System.nanoTime();
         if(session.medal.isEmpty() && !medals().isEmpty()) session.medal=medals().getFirst().id();
         rebuild();
@@ -45,17 +45,17 @@ public final class CoinGameScreen extends JournalScreen {
     private EntryView selected() { return medals().stream().filter(e->e.id().equals(session.medal)).findFirst().orElse(null); }
     private boolean busy() { return network?networkFlight.active() || state!=null && state.phase()!=CoinState.Phase.LOBBY && state.phase()!=CoinState.Phase.RESULT:session.flight.active(); }
     private InkButton button(int bx,int by,int bw,String key,Runnable action) {
-        return addRenderableWidget(new InkButton(x+bx,y+by,bw,17,Component.translatable(key),action));
+        return addRenderableWidget(new InkButton(x+bx,y+by,bw,18,Component.translatable(key),action));
     }
     private void rebuild() {
         clearWidgets();
-        button(8,7,51,"mastery.inspect.back",this::onClose);
-        button(w-23,7,16,"×",this::onClose);
-        var solo=button(12,32,(w-158)/2,"mastery.coin.solo",()->{ network=false; picking=false; rebuild(); });
+        button(12,6,51,"mastery.inspect.back",this::onClose);
+        button(w-28,6,16,"×",this::onClose);
+        var solo=button(12,32,(w-156)/2,"mastery.coin.solo",()->{ network=false; picking=false; rebuild(); });
         solo.selected=!network; solo.active=!busy();
-        var multi=button(16+(w-158)/2,32,(w-158)/2,"mastery.coin.multi",()->{ network=true; picking=false; state=CoinClient.state(); rebuild(); if(state!=null) update(state); CoinClient.refresh(); });
+        var multi=button(16+(w-156)/2,32,(w-156)/2,"mastery.coin.multi",()->{ network=true; picking=false; state=CoinClient.state(); rebuild(); if(state!=null) update(state); CoinClient.refresh(); });
         multi.selected=network; multi.active=!busy();
-        var choose=button(w-136,32,126,"mastery.coin.choose",()->{ picking=!picking; query=""; medalPage=0; rebuild(); });
+        var choose=button(w-136,32,124,"mastery.coin.choose",()->{ picking=!picking; query=""; medalPage=0; rebuild(); });
         choose.active=!busy(); choose.selected=picking;
         choose.setTooltip(Tooltip.create(Component.translatable("mastery.coin.choose_hint")));
         if(picking) { picker(); return; }
@@ -114,40 +114,41 @@ public final class CoinGameScreen extends JournalScreen {
         }
     }
     private void picker() {
-        var search=addRenderableWidget(new EditBox(font,x+16,y+64,w-103,16,Component.translatable("mastery.search")));
+        var search=addRenderableWidget(new EditBox(font,x+36,y+64,w-119,16,Component.translatable("mastery.search")));
         search.setBordered(false); search.setTextColor(MasteryUi.INK); search.setTextShadow(false);
         search.setHint(Component.translatable("mastery.search").withColor(MasteryUi.MUTED));
         search.setMaxLength(64); search.setValue(query);
         search.setResponder(value->{ query=value; medalPage=0; rebuildPicker(); });
-        button(w-79,62,63,"mastery.coin.done",()->{ picking=false; rebuild(); });
+        button(w-75,62,63,"mastery.coin.done",()->{ picking=false; rebuild(); });
         rebuildPicker();
     }
     private void rebuildPicker() {
         // Preserve the focused search widget while replacing only the medal grid.
         for(var child:List.copyOf(children())) if(child instanceof MedalChoice || child instanceof PageButton) removeWidget(child);
         var list=filtered();
-        int cols=Math.max(1,(w-32)/38), per=cols*Math.max(1,(h-132)/38);
+        int cols=Math.max(1,(w-20)/40), per=cols*Math.max(1,(h-132)/40);
         medalPage=Math.clamp(medalPage,0,Math.max(0,(list.size()-1)/per));
         for(int i=medalPage*per;i<Math.min(list.size(),(medalPage+1)*per);i++) {
             var e=list.get(i); int n=i-medalPage*per;
-            addRenderableWidget(new MedalChoice(x+17+n%cols*38,y+90+n/cols*38,e));
+            addRenderableWidget(new MedalChoice(x+12+n%cols*40,y+90+n/cols*40,e));
         }
         if(list.size()>per) {
-            addRenderableWidget(new PageButton(x+16,y+h-28,"‹",()->{ medalPage=Math.max(0,medalPage-1); rebuildPicker(); }));
-            addRenderableWidget(new PageButton(x+w-44,y+h-28,"›",()->{ medalPage=Math.min((list.size()-1)/per,medalPage+1); rebuildPicker(); }));
+            addRenderableWidget(new PageButton(x+12,y+h-26,"‹",()->{ medalPage=Math.max(0,medalPage-1); rebuildPicker(); }));
+            addRenderableWidget(new PageButton(x+w-40,y+h-26,"›",()->{ medalPage=Math.min((list.size()-1)/per,medalPage+1); rebuildPicker(); }));
         }
     }
     private class PageButton extends InkButton {
-        PageButton(int bx,int by,String label,Runnable action) { super(bx,by,28,17,Component.literal(label),action); }
+        PageButton(int bx,int by,String label,Runnable action) { super(bx,by,28,18,Component.literal(label),action); }
     }
     private class MedalChoice extends InkButton {
         private final EntryView entry;
         MedalChoice(int bx,int by,EntryView entry) {
-            super(bx,by,32,32,entry.displayName(),()->{ session.medal=entry.id(); picking=false; rebuild(); }); this.entry=entry;
+            super(bx,by,36,36,entry.displayName(),()->{ session.medal=entry.id(); picking=false; rebuild(); }); this.entry=entry;
         }
         @Override protected void renderWidget(GuiGraphics g,int mx,int my,float dt) {
-            if(isHoveredOrFocused() || session.medal.equals(entry.id())) g.fill(getX(),getY(),getX()+32,getY()+32,0x2294652F);
-            TrophyEmblem.draw(g,visuals,entry,getX()+1,getY()+1,false);
+            MasteryUi.medalMount(g,getX(),getY(),36,36);
+            if(isHoveredOrFocused() || session.medal.equals(entry.id())) g.fill(getX()+1,getY()+1,getX()+35,getY()+34,MasteryUi.HOVER);
+            TrophyEmblem.draw(g,visuals,entry,getX()+3,getY()+3,false);
         }
     }
     public void update(CoinState packet) {
@@ -181,7 +182,8 @@ public final class CoinGameScreen extends JournalScreen {
         MasteryUi.panel(g,x,y,w,h);
         g.drawString(font,title,x+(w-font.width(title))/2,y+11,MasteryUi.INK,false);
         if(picking) {
-            g.fill(x+16,y+78,x+w-87,y+79,MasteryUi.EDGE);
+            boolean focused=children().stream().anyMatch(c->c instanceof EditBox box&&box.isFocused());
+            MasteryUi.searchField(g,x+12,y+59,w-91,24,focused);
             if(filtered().isEmpty()) g.drawCenteredString(font,Component.translatable("mastery.coin.no_medals"),x+w/2,y+126,MasteryUi.MUTED);
             super.renderJournal(g,mx,my,dt);
             for(var child:children()) if(child instanceof MedalChoice medal && medal.isMouseOver(mx,my))
@@ -191,9 +193,10 @@ public final class CoinGameScreen extends JournalScreen {
         EntryView coin=network && state!=null && state.medal()!=null && state.phase()!=CoinState.Phase.LOBBY?state.medal():selected();
         String owner=network && state!=null && state.medal()!=null && state.phase()!=CoinState.Phase.LOBBY?state.ownerName():TrophyMedal.localOwnerName();
         CoinFlight flight=network?networkFlight:session.flight;
-        g.fill(x+8,y+58,x+rightX-12,y+h-32,0xFF302D29);
+        MasteryUi.displayCase(g,x+12,y+58,rightX-24,h-90);
+        MasteryUi.card(g,x+rightX-6,y+58,rightW+12,h-90);
         if(flight.takeImpact()) sound(false);
-        journalScissor(g,x+8,y+58,x+rightX-12,y+h-32);
+        journalScissor(g,x+16,y+62,x+rightX-16,y+h-36);
         if(coin!=null) TrophyCoin.draw(g,visuals,coin,owner,x+coinX,y+159,68,flight);
         else g.drawCenteredString(font,Component.translatable("mastery.coin.no_medals_short"),x+coinX,y+123,0xFFB5AB96);
         endJournalScissor(g);
@@ -202,13 +205,15 @@ public final class CoinGameScreen extends JournalScreen {
         if(coin!=null) g.drawCenteredString(font,font.plainSubstrByWidth(coin.displayName().getString(),rightX-28),x+coinX,y+h-42,MasteryUi.medalColor(coin));
         int tx=x+rightX,tw=rightW;
         if(!network) {
+            MasteryUi.divider(g,tx,y+101,tw);
+            MasteryUi.card(g,tx,y+h-73,tw,32);
             g.drawWordWrap(font,Component.translatable("mastery.coin.solo_help"),tx,y+64,tw,MasteryUi.INK);
             if(session.played && !session.flight.active()) {
                 var result=Component.translatable(session.won?"mastery.coin.win":"mastery.coin.loss");
                 g.drawString(font,result,tx+(tw-font.width(result))/2,y+146,session.won?0xFF597A45:MasteryUi.ACCENT,false);
             }
-            MasteryUi.text(g,Component.translatable("mastery.coin.score",session.wins,session.losses),tx,y+h-67,tw,MasteryUi.INK);
-            MasteryUi.text(g,Component.translatable("mastery.coin.streak",session.streak),tx,y+h-54,tw,MasteryUi.MUTED);
+            MasteryUi.text(g,Component.translatable("mastery.coin.score",session.wins,session.losses),tx+6,y+h-67,tw-12,MasteryUi.INK);
+            MasteryUi.text(g,Component.translatable("mastery.coin.streak",session.streak),tx+6,y+h-54,tw-12,MasteryUi.MUTED);
         } else if(state==null) g.drawWordWrap(font,Component.translatable("mastery.coin.loading"),tx,y+73,tw,MasteryUi.MUTED);
         else {
             if(state.phase()==CoinState.Phase.LOBBY && (ranking?state.leaders():state.players()).isEmpty())

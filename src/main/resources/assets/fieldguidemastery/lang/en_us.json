@@ -343,5 +343,7 @@
   "mastery.boss.first": "Defeat this boss to research it.",
   "mastery.boss.progress": "Victories: %s / %s for the next trophy",
   "mastery.boss.maximum": "All trophies earned. Victories: %s",
-  "mastery.boss.require": "Defeat this boss %s times."
+  "mastery.boss.require": "Defeat this boss %s times.",
+  "mastery.stat.attack": "Attack",
+  "mastery.stat.defence": "Defence"
 }

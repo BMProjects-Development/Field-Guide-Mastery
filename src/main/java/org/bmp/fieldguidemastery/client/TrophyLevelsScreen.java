@@ -36,7 +36,7 @@ public final class TrophyLevelsScreen extends JournalScreen {
         w = JOURNAL_WIDTH; h = JOURNAL_HEIGHT; x = (width - w) / 2; y = (height - h) / 2;
         slots = Math.max(1, Math.min(rules() == null ? 7 : rules().levels(), (w - 60) / 34)); page = (selected - 1) / slots;
         addRenderableWidget(new InkButton(x + 12, y + h - 26, 108, 18, Component.translatable("mastery.back_card"), this::onClose));
-        addRenderableWidget(new InkButton(x + w - 23, y + 6, 16, 16, Component.literal("×"), this::onClose));
+        addRenderableWidget(new InkButton(x + w - 28, y + 6, 16, 16, Component.literal("×"), this::onClose));
         levels.clear();
         for (int i = 0; i < slots; i++) {
             final int slot = i;
@@ -51,8 +51,8 @@ public final class TrophyLevelsScreen extends JournalScreen {
                 }
             }));
         }
-        previous = addRenderableWidget(new InkButton(x + 5, y + 60, 18, 17, Component.literal("‹"), () -> { page--; refresh(); }));
-        next = addRenderableWidget(new InkButton(x + w - 23, y + 60, 18, 17, Component.literal("›"), () -> { page++; refresh(); }));
+        previous = addRenderableWidget(new InkButton(x + 12, y + 60, 18, 18, Component.literal("‹"), () -> { page--; refresh(); }));
+        next = addRenderableWidget(new InkButton(x + w - 30, y + 60, 18, 18, Component.literal("›"), () -> { page++; refresh(); }));
         refresh();
         var inspect = addRenderableWidget(new InkButton(x + w - 120, y + h - 26, 108, 18, Component.translatable("mastery.inspect"),
                 () -> minecraft.setScreen(new TrophyInspectScreen(preview(selected), selected > entry.tier(), this, ownerName))));
@@ -73,23 +73,28 @@ public final class TrophyLevelsScreen extends JournalScreen {
         super.renderBackground(g, mx, my, dt);
         MasteryUi.panel(g, x, y, w, h);
         MasteryUi.text(g, entry.displayName(), x + 12, y + 10, w - 48, MasteryUi.INK);
+        MasteryUi.card(g, x + 34, y + 48, w - 68, 46);
+        MasteryUi.medalMount(g, x + 12, y + 101, 94, 104);
+        MasteryUi.card(g, x + 112, y + 101, w - 124, 104);
+        MasteryUi.divider(g, x + 118, y + 135, w - 136);
         if (rules() != null) {
             EntryView v = preview(selected); boolean locked = selected > entry.tier();
             int color = locked ? MasteryUi.MUTED : MasteryUi.tierColor(selected);
-            g.drawString(font, Component.translatable("mastery.tier", MasteryScreen.roman(selected)), x + 122, y + 108, color, false);
-            g.drawString(font, Component.translatable(locked ? "mastery.level.locked" : "mastery.level.unlocked"), x + 122, y + 123, MasteryUi.MUTED, false);
+            g.drawString(font, Component.translatable("mastery.tier", MasteryScreen.roman(selected)), x + 118, y + 108, color, false);
+            g.drawString(font, Component.translatable(locked ? "mastery.level.locked" : "mastery.level.unlocked"), x + 118, y + 123, MasteryUi.MUTED, false);
             // Enlarge the same emblem, keeping the texture hidden for unearned tiers.
-            g.pose().pushPose(); g.pose().translate(x + 34, y + 111, 0); g.pose().scale(2, 2, 1);
+            g.pose().pushPose(); g.pose().translate(x + 29, y + 111, 0); g.pose().scale(2, 2, 1);
             if (locked) TrophyEmblem.drawLocked(g, visuals, v, 0, 0, false); else TrophyEmblem.draw(g, visuals, v, 0, 0, false);
             g.pose().popPose();
             Component requirement = entry.boss() ? Component.translatable("mastery.boss.require", org.bmp.fieldguidemastery.progress.BossRules.required(selected))
                     : selected == 1 && !MasteryClient.researchMode() ? Component.translatable("mastery.level.classic")
                     : Component.translatable(entry.plant() ? "mastery.level.require.plant" : "mastery.level.require.mob", rules().required(selected));
-            MasteryUi.paragraph(g, requirement, x + 122, y + 141, w - 136, 2, MasteryUi.INK);
-            if (selected == 1 && MasteryClient.researchMode() && !entry.boss()) MasteryUi.text(g, Component.translatable("mastery.level.research"), x + 122, y + 165, w - 136, MasteryUi.MUTED);
+            boolean research = selected == 1 && MasteryClient.researchMode() && !entry.boss();
+            MasteryUi.paragraph(g, requirement, x + 118, y + 141, w - 136, research ? 1 : 2, MasteryUi.INK);
+            if (research) MasteryUi.text(g, Component.translatable("mastery.level.research"), x + 118, y + 154, w - 136, MasteryUi.MUTED);
             if (!entry.plant()) {
-                MasteryUi.text(g, Component.translatable("mastery.bonuses", MasteryUi.percent(v.attackBonus()), MasteryUi.percent(v.defenceBonus())), x + 122, y + 185, w - 136, MasteryUi.ACCENT);
-            } else MasteryUi.text(g, Component.translatable("mastery.level.collectible"), x + 122, y + 185, w - 136, MasteryUi.MUTED);
+                MasteryUi.bonuses(g, x + 118, y + 169, w - 136, v.attackBonus(), v.defenceBonus());
+            } else MasteryUi.text(g, Component.translatable("mastery.level.collectible"), x + 118, y + 185, w - 136, MasteryUi.MUTED);
         }
         super.renderJournal(g, mx, my, dt);
     }

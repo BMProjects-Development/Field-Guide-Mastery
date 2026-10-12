@@ -55,17 +55,6 @@ public class InkButton extends AbstractButton {
         g.fill(x + 2, y + 1, r - 2, y + 2, light);
         g.fill(x + 1, y + 2, x + 2, b - 3, light);
         g.fill(x + 2, b - 3, r - 2, b - 2, cloth ? 0xFF3F5030 : 0xFFD8C6A2);
-        if (width >= 38 && height >= 16 && Minecraft.getInstance().font.width(getMessage()) <= width - 12) {
-            int stitch = cloth ? 0xFFA5AF7D : selected ? MasteryUi.ACCENT : 0xFFB6A17B;
-            for (int end : new int[]{x + 3, r - 4}) {
-                g.fill(end, y + 4, end + 1, y + 6, stitch);
-                g.fill(end, b - 7, end + 1, b - 5, stitch);
-            }
-        }
-        if (selected && active) {
-            g.fill(x + 3, y + 1, x + 5, y + 3, MasteryUi.ACCENT);
-            g.fill(x + 3, y + 3, x + 4, y + 4, MasteryUi.ACCENT);
-        }
         if (isFocused() && active) corners(g, x + 2, y + 2, width - 4, height - 5, cloth ? MasteryUi.PAPER : MasteryUi.ACCENT);
     }
     static void corners(GuiGraphics g, int x, int y, int w, int h, int color) {

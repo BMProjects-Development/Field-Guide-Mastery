@@ -21,6 +21,87 @@ public final class MasteryUi {
     public static final int INK = 0xFF493B2D, MUTED = 0xFF776A56, ACCENT = 0xFF65764C;
     public static final int PAPER = 0xFFFFF8E8, EDGE = 0xFFAB9875, SURFACE = 0xFFF1E8D2;
     public static final int TRACK = 0xFFD6CBAF, HOVER = 0x2465764C;
+    /** Raised paper with a closed frame; its visible edges match the supplied bounds. */
+    public static void card(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h - 1, EDGE);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 2, 0xFFF8F0DE);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFFFFFDF4);
+        g.fill(x + 1, y + 2, x + 2, y + h - 2, PAPER);
+        g.fill(x + 1, y + h - 1, x + w, y + h, 0xFFCCBC9A);
+    }
+    public static void section(GuiGraphics g, Component title, int x, int y, int w) {
+        g.fill(x - 3, y - 4, x + w + 3, y + 12, SURFACE);
+        g.fill(x - 3, y + 12, x + w + 3, y + 13, TRACK);
+        text(g, title, x + 2, y, w - 6, ACCENT);
+    }
+    public static void divider(GuiGraphics g, int x, int y, int w) {
+        g.fill(x, y, x + w, y + 1, TRACK);
+        g.fill(x, y + 1, x + w, y + 2, PAPER);
+    }
+    public static void searchField(GuiGraphics g, int x, int y, int w, int h, boolean focused) {
+        g.fill(x, y, x + w, y + h, focused ? ACCENT : EDGE);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFFE9DFC7);
+        g.fill(x + 2, y + 2, x + w - 2, y + 3, TRACK);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, PAPER);
+        int ix = x + 6, iy = y + (h - 9) / 2;
+        g.renderOutline(ix, iy, 6, 6, focused ? ACCENT : MUTED);
+        g.fill(ix + 5, iy + 5, ix + 7, iy + 7, MUTED);
+        g.fill(ix + 7, iy + 7, ix + 9, iy + 9, MUTED);
+        g.fill(x + 19, y + 4, x + 20, y + h - 4, TRACK);
+    }
+    public static void displayCase(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, 0xFF9D8762);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF534836);
+        g.fill(x + 3, y + 3, x + w - 3, y + h - 3, 0xFF302D29);
+        g.fill(x + 3, y + 3, x + w - 3, y + 5, 0xFF24231F);
+        g.fill(x + 4, y + h - 5, x + w - 4, y + h - 3, 0xFF66563D);
+        InkButton.corners(g, x + 5, y + 5, w - 10, h - 10, 0xFF827357);
+    }
+    public static void medalMount(GuiGraphics g, int x, int y, int w, int h) {
+        card(g, x, y, w, h);
+        g.fill(x + 5, y + 5, x + w - 6, y + h - 6, SURFACE);
+        InkButton.corners(g, x + 7, y + 7, w - 15, h - 15, EDGE);
+        g.fill(x + 13, y + h - 17, x + w - 14, y + h - 15, 0x28A18A61);
+    }
+    public static void bonuses(GuiGraphics g, int x, int y, int w, double attack, double defence) {
+        int gap = 4 + (w & 1), half = (w - gap) / 2;
+        bonus(g, x, y, half, "mastery.stat.attack", attack, false);
+        bonus(g, x + half + gap, y, half, "mastery.stat.defence", defence, true);
+    }
+    private static void bonus(GuiGraphics g, int x, int y, int w, String key, double value, boolean shield) {
+        card(g, x, y, w, 29);
+        bonusIcon(g, x + 5, y + 7, shield);
+        text(g, Component.translatable(key), x + 23, y + 4, w - 27, MUTED);
+        text(g, Component.literal("+" + percent(value) + "%"), x + 23, y + 15, w - 27, ACCENT);
+    }
+    private static final String[] SWORD = {
+            "..........OO..", ".........OHHO.", "........OHHMO.", ".......OHHMO..",
+            "......OHHMO...", ".....OHHMO....", "....OHHMO.....", "...BOHMO......",
+            "..BGGMO.......", "...BGGB.......", "..OLBBGB......", ".OLLO.BB......",
+            "OLLO..........", ".OO..........."
+    };
+    private static final String[] SHIELD = {
+            "..OOOOOOOOOO..", ".OBGGGGGGGGBO.", ".OGHSSSSSSMGO.", ".OGHSSSSSSMGO.",
+            ".OGHSSHHSSMGO.", ".OGHSHGGHSMGO.", ".OGHSHGGHSMGO.", ".OGHSSHHSSMGO.",
+            "..OGSSSSSMGO..", "..OGHSSSSMGO..", "...OGHSSMGO...", "....OGHMGO....",
+            ".....OGGO.....", "......OO......"
+    };
+    private static void bonusIcon(GuiGraphics g, int x, int y, boolean shield) {
+        String[] sprite = shield ? SHIELD : SWORD;
+        for (int row = 0; row < sprite.length; row++) for (int col = 0; col < sprite[row].length(); col++) {
+            int color = switch (sprite[row].charAt(col)) {
+                case 'O' -> 0xFF554B38;
+                case 'H' -> shield ? 0xFFAEB98A : 0xFFFFFDF0;
+                case 'S' -> 0xFF78865D;
+                case 'M' -> shield ? 0xFF536441 : 0xFF8B9B98;
+                case 'B' -> 0xFF936A38;
+                case 'G' -> 0xFFD2B66B;
+                case 'L' -> 0xFF806144;
+                default -> 0;
+            };
+            if (color != 0) g.fill(x + col, y + row, x + col + 1, y + row + 1, color);
+        }
+    }
     public static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x55000000);
         g.blit(net.minecraft.resources.ResourceLocation.parse("fieldguide:textures/gui/book.png"), x - 7, y - 8, w + 14, h + 16, 4, 14, 292, 178, 300, 200);
@@ -54,9 +135,24 @@ public final class MasteryUi {
         String label = percentage + "%";
         // A fixed label slot keeps the bar still as the number of digits changes.
         int barWidth = Math.max(0, width - font.width("100%") - 6);
-        g.fill(x, y, x + barWidth, y + 4, TRACK);
-        g.fill(x, y, x + Math.round(barWidth * normalized), y + 4, color);
+        bar(g, x, y, barWidth, normalized, color);
         g.drawString(font, label, x + width - font.width(label), y - 2, INK, false);
+    }
+    public static void bar(GuiGraphics g, int x, int y, int w, float amount, int color) {
+        if (w < 3) return;
+        float normalized = Float.isNaN(amount) ? 0 : Math.clamp(amount, 0, 1);
+        g.fill(x, y - 1, x + w, y + 5, EDGE);
+        g.fill(x + 1, y, x + w - 1, y + 4, TRACK);
+        g.fill(x + 1, y, x + w - 1, y + 1, 0xFFC0B28F);
+        int end = x + 1 + Math.round((w - 2) * normalized);
+        if (end > x + 1) {
+            g.fill(x + 1, y, end, y + 4, color);
+            g.fill(x + 1, y, end, y + 1, 0x40FFFFFF);
+            g.fill(x + 1, y + 3, end, y + 4, 0x26000000);
+            if (normalized < 1) g.fill(end - 1, y, end, y + 4, 0x70FFF5D0);
+        }
+        if (w >= 64) for (int i = 1; i < 4; i++) g.fill(x + w * i / 4, y + 2, x + w * i / 4 + 1, y + 4, 0x33816D4A);
+        g.fill(x, y + 5, x + w, y + 6, PAPER);
     }
     public static int tierColor(int tier) { return 0xFF000000 | org.bmp.fieldguidemastery.progress.TrophyTier.color(tier); }
     public static int medalColor(EntryView entry) { return 0xFF000000 | entry.color(); }

@@ -27,24 +27,24 @@ public final class TrickGuideScreen extends TrickCompanionScreen {
     @Override protected void init() {
         prepareJournal();
         w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2;
-        bw=Math.round((w-34)*.57f); dx=x+bw+23; dw=x+w-10-dx; timelineY=y+h-53; lastFrame=System.nanoTime();
-        var rate=addRenderableWidget(new InkButton(x+w-44,y+5,34,18,Component.literal(speed==.5?"0.5×":"1×"),()->{ speed=speed==.5?1:.5; rebuildWidgets(); }));
+        bw=Math.round((w-40)*.58f); dx=x+bw+24; dw=x+w-18-dx; timelineY=y+h-53; lastFrame=System.nanoTime();
+        var rate=addRenderableWidget(new InkButton(x+w-46,y+6,34,18,Component.literal(speed==.5?"0.5×":"1×"),()->{ speed=speed==.5?1:.5; rebuildWidgets(); }));
         rate.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("guide.speed")));
         for(var m:TrickRun.Mode.values()) {
-            int tabW=(w-24)/3;
-            var tab=addRenderableWidget(new InkButton(x+10+m.ordinal()*(tabW+2),y+33,tabW,19,tr("mode."+m.name().toLowerCase(Locale.ROOT)),()->{
+            int tabW=(w-34)/3;
+            var tab=addRenderableWidget(new InkButton(x+12+m.ordinal()*(tabW+5),y+33,tabW,19,tr("mode."+m.name().toLowerCase(Locale.ROOT)),()->{
                 mode=m; lesson=new TrickLesson(m); accumulator=0; effects.clear(); rebuildWidgets();
             })); tab.selected=m==mode;
         }
-        addRenderableWidget(new InkButton(x+10,y+h-27,52,18,Component.translatable("mastery.inspect.back"),this::onClose));
-        play=addRenderableWidget(new InkButton(x+66,y+h-27,68,18,tr(playing?"guide.pause":"guide.play"),this::toggle));
-        var restart=addRenderableWidget(new InkButton(x+138,y+h-27,22,18,Component.literal("|<"),()->seek(0)));
+        addRenderableWidget(new InkButton(x+12,y+h-26,52,18,Component.translatable("mastery.inspect.back"),this::onClose));
+        play=addRenderableWidget(new InkButton(x+68,y+h-26,68,18,tr(playing?"guide.pause":"guide.play"),this::toggle));
+        var restart=addRenderableWidget(new InkButton(x+140,y+h-26,22,18,Component.literal("|<"),()->seek(0)));
         restart.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("guide.restart")));
-        var previous=addRenderableWidget(new InkButton(x+164,y+h-27,22,18,Component.literal("‹"),()->seek(lesson.frame()-60)));
+        var previous=addRenderableWidget(new InkButton(x+166,y+h-26,22,18,Component.literal("‹"),()->seek(lesson.frame()-60)));
         previous.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("guide.previous")));
-        var next=addRenderableWidget(new InkButton(x+190,y+h-27,22,18,Component.literal("›"),()->seek(lesson.frame()+60)));
+        var next=addRenderableWidget(new InkButton(x+192,y+h-26,22,18,Component.literal("›"),()->seek(lesson.frame()+60)));
         next.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("guide.next")));
-        addRenderableWidget(new InkButton(x+w-82,y+h-27,72,18,tr("rules.open"),()->minecraft.setScreen(new TrickRulesScreen(this,owner,mode))));
+        addRenderableWidget(new InkButton(x+w-94,y+h-26,82,18,tr("rules.open"),()->minecraft.setScreen(new TrickRulesScreen(this,owner,mode))));
     }
     private void toggle() { playing=!playing; play.setMessage(tr(playing?"guide.pause":"guide.play")); lastFrame=System.nanoTime(); }
     private void seek(int frame) { lesson.seek(frame); effects.clear(); accumulator=0; lastFrame=System.nanoTime(); }
@@ -56,16 +56,18 @@ public final class TrickGuideScreen extends TrickCompanionScreen {
             accumulator+=seconds*speed;
             while(accumulator>=1.0/TrickRun.HZ) {
                 lesson.advance(); accumulator-=1.0/TrickRun.HZ;
-                if(lesson.run().event()==TrickRun.Event.PERFECT) effects.ring(x+10+bw/2f,y+60+(h-131)/2f,0xFFFFE49B,22,true);
+                if(lesson.run().event()==TrickRun.Event.PERFECT) effects.ring(x+12+bw/2f,y+60+(h-131)/2f,0xFFFFE49B,22,true);
             }
             effects.advance((float)seconds);
         }
         MasteryUi.panel(g,x,y,w,h);
         MasteryUi.text(g,title,x+12,y+10,w-63,MasteryUi.INK);
-        int by=y+60,bh=h-131; float cx=x+10+bw/2f,cy=by+bh/2f,sx=bw/2f,sy=Math.max(18,(bh-18)/2f);
-        g.fill(x+10,by,x+10+bw,by+bh,0xFF302D29);
+        int by=y+60,bh=h-131; float cx=x+12+bw/2f,cy=by+bh/2f,sx=bw/2f,sy=Math.max(18,(bh-18)/2f);
+        MasteryUi.displayCase(g,x+12,by,bw,bh);
+        MasteryUi.card(g,dx-6,y+60,dw+12,h-117);
+        MasteryUi.divider(g,dx,y+83,dw);
         var run=lesson.run(); var input=lesson.input(); float px=cx,py=cy,size=Math.min(77,bw*.34f),yaw=-18,pitch=-8,roll=0;
-        journalScissor(g,x+11,by+1,x+9+bw,by+bh-1);
+        journalScissor(g,x+16,by+4,x+8+bw,by+bh-4);
         if(mode==TrickRun.Mode.BALANCE) {
             yaw=66; roll=(float)(run.tilt()*60);
             g.fill(x+22,(int)(cy+size*.46),x+bw-2,(int)(cy+size*.46)+2,0xFF827968);
@@ -89,11 +91,11 @@ public final class TrickGuideScreen extends TrickCompanionScreen {
         MasteryUi.paragraph(g,tr("guide.step."+lesson.stage()),dx,y+63,dw,2,MasteryUi.ACCENT);
         MasteryUi.paragraph(g,tr("guide.explain."+lesson.stage()),dx,y+89,dw,Math.max(2,(h-169)/11),MasteryUi.INK);
         Component control=tr(mode==TrickRun.Mode.CATCH&&lesson.frame()<=61?"guide.space":input.down()?"guide.mouse_down":"guide.mouse_up");
-        MasteryUi.text(g,control,x+14,by+bh+6,bw-8,MasteryUi.INK);
+        MasteryUi.text(g,control,x+12,by+bh+6,bw-8,MasteryUi.INK);
         MasteryUi.text(g,tr("guide.demo_only"),dx,y+h-72,dw,MasteryUi.MUTED);
-        g.fill(x+12,timelineY,x+w-12,timelineY+4,MasteryUi.TRACK);
+        MasteryUi.bar(g,x+12,timelineY,w-24,lesson.frame()/(float)lesson.length(),MasteryUi.ACCENT);
         int marker=x+12+Math.round((w-24)*lesson.frame()/(float)lesson.length());
-        g.fill(x+12,timelineY,marker,timelineY+4,MasteryUi.ACCENT); g.fill(marker-1,timelineY-2,marker+2,timelineY+6,MasteryUi.INK);
+        g.fill(marker-1,timelineY-2,marker+2,timelineY+6,MasteryUi.INK);
         super.renderJournal(g,mx,my,dt);
     }
     private static void ring(GuiGraphics g,float cx,float cy,float rx,float ry,int color) {

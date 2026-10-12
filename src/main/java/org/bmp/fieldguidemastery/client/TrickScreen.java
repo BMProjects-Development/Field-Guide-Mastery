@@ -50,21 +50,21 @@ public final class TrickScreen extends JournalScreen {
     @Override protected void init() {
         prepareJournal();
         w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2;
-        boardW=Math.round((w-34)*.52f); detailX=x+boardW+23; detailW=x+w-10-detailX;
+        boardW=(w-32)/2; detailX=x+boardW+24; detailW=x+w-18-detailX;
         lastFrame=System.nanoTime(); down=click=toss=false; tabs.clear();
-        guide=addRenderableWidget(new InkButton(x+w-154,y+5,48,18,tr("guide.short"),()->minecraft.setScreen(new TrickGuideScreen(this,this,mode,medal))));
+        guide=addRenderableWidget(new InkButton(x+w-154,y+6,48,18,tr("guide.short"),()->minecraft.setScreen(new TrickGuideScreen(this,this,mode,medal))));
         guide.setTooltip(Tooltip.create(tr("guide.open")));
-        rules=addRenderableWidget(new InkButton(x+w-103,y+5,48,18,tr("rules.short"),()->minecraft.setScreen(new TrickRulesScreen(this,this,mode))));
+        rules=addRenderableWidget(new InkButton(x+w-103,y+6,48,18,tr("rules.short"),()->minecraft.setScreen(new TrickRulesScreen(this,this,mode))));
         rules.setTooltip(Tooltip.create(tr("rules.title")));
         for(var m:TrickRun.Mode.values()) {
-            int i=m.ordinal(),tabW=(w-24)/3;
-            InkButton button=addRenderableWidget(new InkButton(x+10+i*(tabW+2),y+33,tabW,19,
+            int i=m.ordinal(),tabW=(w-34)/3;
+            InkButton button=addRenderableWidget(new InkButton(x+12+i*(tabW+5),y+33,tabW,19,
                     tr("mode."+m.name().toLowerCase(Locale.ROOT)),()->select(m)));
             tabs.add(button);
         }
-        addRenderableWidget(new InkButton(x+10,y+h-27,54,18,Component.translatable("mastery.inspect.back"),this::onClose));
-        start=addRenderableWidget(new InkButton(x+70,y+h-27,Math.max(74,boardW-60),18,tr("start"),this::start));
-        style=addRenderableWidget(new InkButton(detailX,y+h-27,detailW,18,tr("effects.title"),()->minecraft.setScreen(new TrickEffectsScreen(this))));
+        addRenderableWidget(new InkButton(x+12,y+h-26,54,18,Component.translatable("mastery.inspect.back"),this::onClose));
+        start=addRenderableWidget(new InkButton(x+70,y+h-26,Math.max(74,boardW-58),18,tr("start"),this::start));
+        style=addRenderableWidget(new InkButton(detailX-6,y+h-26,detailW+12,18,tr("effects.title"),()->minecraft.setScreen(new TrickEffectsScreen(this))));
         style.setTooltip(Tooltip.create(tr("cosmetic_hint")));
         player=addRenderableWidget(new InkButton(detailX,y+h-80,detailW,18,Component.empty(),()-> { friend++; refreshWidgets(); }));
         invite=addRenderableWidget(new InkButton(detailX,y+h-57,detailW,18,tr("challenge"),this::invite));
@@ -128,7 +128,7 @@ public final class TrickScreen extends JournalScreen {
         if(running()) {
             accumulator+=elapsed;
             while(accumulator>=1.0/TrickRun.HZ && running()) {
-                var input=new TrickRun.Input(normalize((mx-(x+10+boardW/2.0))/(boardW/2.0)),
+                var input=new TrickRun.Input(normalize((mx-(x+12+boardW/2.0))/(boardW/2.0)),
                         normalize((my-boardCenterY())/boardHalfHeight()),down||click,toss);
                 input.write(replay,run.ticks()); run.step(input); click=toss=false; accumulator-=1.0/TrickRun.HZ;
                 if(run.event()!=TrickRun.Event.NONE) feedback();
@@ -144,6 +144,9 @@ public final class TrickScreen extends JournalScreen {
         MasteryUi.text(g,title,x+12,y+10,w-174,MasteryUi.INK);
         String time=running()?String.format(Locale.ROOT,"%.1f s",(TrickRun.LIMIT-run.ticks())/(double)TrickRun.HZ):"30 s";
         g.drawString(font,time,x+w-12-font.width(time),y+10,MasteryUi.MUTED,false);
+        MasteryUi.card(g,detailX-6,y+60,detailW+12,139);
+        MasteryUi.divider(g,detailX,y+96,detailW);
+        g.fill(detailX-2,y+115,detailX+detailW+2,y+132,MasteryUi.SURFACE);
         drawBoard(g,mx,my);
         String hint=running()?modeKey()+".live":modeKey()+".help";
         if(running() && mode==TrickRun.Mode.CATCH) hint=run.airborne()?"catch.aim":"catch.launch";
@@ -182,9 +185,9 @@ public final class TrickScreen extends JournalScreen {
     private static int normalize(double v) { return (int)Math.round(Math.clamp(v,-1,1)*1000); }
     private int effectColor() { return TrickEffectsScreen.color(state==null?0:state.cosmetic(),MasteryUi.medalColor(medal)); }
     private void drawBoard(GuiGraphics g,int mx,int my) {
-        int bx=x+10,by=y+60,bh=h-101; double cx=bx+boardW/2.0,cy=boardCenterY();
-        g.fill(bx,by,bx+boardW,by+bh,0xFF302D29);
-        journalScissor(g,bx+1,by+1,bx+boardW-1,by+bh-1);
+        int bx=x+12,by=y+60,bh=h-101; double cx=bx+boardW/2.0,cy=boardCenterY();
+        MasteryUi.displayCase(g,bx,by,boardW,bh);
+        journalScissor(g,bx+4,by+4,bx+boardW-4,by+bh-4);
         float size=Math.min(94,boardW*.36f),yaw=-18,pitch=-8,roll=0;
         double px=cx,py=cy;
         if(mode==TrickRun.Mode.CATCH) {
@@ -238,10 +241,10 @@ public final class TrickScreen extends JournalScreen {
     private void feedback() {
         boolean perfect=run.event()==TrickRun.Event.PERFECT;
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(run.event()==TrickRun.Event.MISS?SoundEvents.CHAIN_HIT:SoundEvents.AMETHYST_BLOCK_CHIME,perfect?1.5f:1f,.2f));
-        if(run.event()!=TrickRun.Event.MISS) effects.ring(x+10+boardW/2f,(float)boardCenterY(),effectColor(),25,perfect);
+        if(run.event()!=TrickRun.Event.MISS) effects.ring(x+12+boardW/2f,(float)boardCenterY(),effectColor(),25,perfect);
     }
     @Override protected boolean clickJournal(double mx,double my,int button) {
-        if(button==0 && running() && mx>=x+10 && mx<x+10+boardW && my>=y+60 && my<y+h-41) { down=click=true; return true; }
+        if(button==0 && running() && mx>=x+12 && mx<x+12+boardW && my>=y+60 && my<y+h-41) { down=click=true; return true; }
         return super.clickJournal(mx,my,button);
     }
     @Override protected boolean releaseJournal(double mx,double my,int button) {

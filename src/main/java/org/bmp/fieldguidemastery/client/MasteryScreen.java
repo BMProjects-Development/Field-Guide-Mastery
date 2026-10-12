@@ -68,18 +68,18 @@ public final class MasteryScreen extends JournalScreen {
         w = JOURNAL_WIDTH; h = JOURNAL_HEIGHT;
         x = (width - w) / 2; y = (height - h) / 2;
         bw = w - 32;
-        cols = Math.max(1, (bw - 24) / 68); rows = Math.max(1, (h - 126) / 50); cellWidth = (bw - 24) / cols;
-        addRenderableWidget(new InkButton(x + w - 23, y + 6, 16, 16, Component.literal("×"), () -> minecraft.setScreen(parent)));
-        trophiesTab = addRenderableWidget(new InkButton(x + 8, y + 30, 63, 17, Component.translatable("mastery.tab.trophies"), () -> selectTab(false)));
-        achievementsTab = addRenderableWidget(new InkButton(x + 76, y + 30, 94, 17, Component.translatable("mastery.tab.achievements"), () -> selectTab(true)));
+        cols = Math.max(1, (bw - 24) / 68); rows = Math.max(1, (h - 126) / 50); cellWidth = (bw - 20) / cols;
+        addRenderableWidget(new InkButton(x + w - 28, y + 6, 16, 16, Component.literal("×"), () -> minecraft.setScreen(parent)));
+        trophiesTab = addRenderableWidget(new InkButton(x + 12, y + 30, 72, 18, Component.translatable("mastery.tab.trophies"), () -> selectTab(false)));
+        achievementsTab = addRenderableWidget(new InkButton(x + 88, y + 30, 104, 18, Component.translatable("mastery.tab.achievements"), () -> selectTab(true)));
         filters.clear();
-        int[] widths = {36, 62, 75, 59}; int tx = x + 12;
+        int[] widths = {46, 72, 85, 69}; int tx = x + 12;
         for (Filter value : Filter.values()) {
             filters.add(addRenderableWidget(new InkButton(tx, y + 80, widths[value.ordinal()], 18,
                     Component.translatable("mastery.filter." + value.name().toLowerCase(Locale.ROOT)), () -> { filter = value; page = 0; refresh(); })));
-            tx += widths[value.ordinal()] + 2;
+            tx += widths[value.ordinal()] + 4;
         }
-        search = new EditBox(font, x + 18, y + 59, bw - 36, 14, Component.translatable("mastery.search"));
+        search = new EditBox(font, x + 36, y + 59, bw - 54, 14, Component.translatable("mastery.search"));
         search.setBordered(false); search.setTextColor(MasteryUi.INK); search.setTextShadow(false);
         search.setHint(Component.translatable("mastery.search").withColor(MasteryUi.MUTED));
         search.setMaxLength(64); search.setValue(query); search.setResponder(text -> { query = text; page = 0; refresh(); });
@@ -97,22 +97,22 @@ public final class MasteryScreen extends JournalScreen {
         }
         previous = addRenderableWidget(new InkButton(x + 12, y + h - 26, 20, 18, Component.literal("‹"), () -> { page = Math.max(0, page - 1); refresh(); }));
         next = addRenderableWidget(new InkButton(x + bw - 32, y + h - 26, 20, 18, Component.literal("›"), () -> { page++; refresh(); }));
-        back = addRenderableWidget(new InkButton(x + 8, y + 30, 112, 16, Component.translatable("mastery.back_board"), () -> { selected = ""; refresh(); }));
-        int dx = x + 118, dw = w - 130;
-        research = addRenderableWidget(new InkButton(dx, y + h - 26, dw, 17, Component.translatable("mastery.research"), () ->
+        back = addRenderableWidget(new InkButton(x + 12, y + 30, 112, 18, Component.translatable("mastery.back_board"), () -> { selected = ""; refresh(); }));
+        int dx = x + 112, dw = w - 124;
+        research = addRenderableWidget(new InkButton(dx, y + h - 26, dw, 18, Component.translatable("mastery.research"), () ->
                 MasteryClient.request(MasteryUi.studying(selected()) ? MasteryAction.Action.CANCEL : MasteryAction.Action.RESEARCH, selected)));
         research.primary();
-        share = addRenderableWidget(new InkButton(dx, y + h - 26, dw / 2 - 2, 17, Component.translatable("mastery.share_short"), () -> { socialOpen = !socialOpen; refresh(); }));
-        guide = addRenderableWidget(new InkButton(dx + dw / 2 + 2, y + h - 26, dw / 2 - 2, 17, Component.translatable("mastery.guide_short"), this::openGuide));
-        levels = addRenderableWidget(new InkButton(x + 14, y + h - 26, 90, 17, Component.translatable("mastery.levels_short"), () -> minecraft.setScreen(new TrophyLevelsScreen(selected(), this, ownerName))));
-        inspect = addRenderableWidget(new InkButton(x + 14, y + h - 49, 90, 18, Component.translatable("mastery.inspect"), () -> minecraft.setScreen(new TrophyInspectScreen(selected(), false, this, ownerName))));
+        share = addRenderableWidget(new InkButton(dx, y + h - 26, dw / 2 - 2, 18, Component.translatable("mastery.share_short"), () -> { socialOpen = !socialOpen; refresh(); }));
+        guide = addRenderableWidget(new InkButton(dx + dw / 2 + 2, y + h - 26, dw / 2 - 2, 18, Component.translatable("mastery.guide_short"), this::openGuide));
+        levels = addRenderableWidget(new InkButton(x + 12, y + h - 26, 94, 18, Component.translatable("mastery.levels_short"), () -> minecraft.setScreen(new TrophyLevelsScreen(selected(), this, ownerName))));
+        inspect = addRenderableWidget(new InkButton(x + 12, y + h - 49, 94, 18, Component.translatable("mastery.inspect"), () -> minecraft.setScreen(new TrophyInspectScreen(selected(), false, this, ownerName))));
         inspect.primary();
         socialButtons.clear();
         MasteryAction.Action[] actions = {MasteryAction.Action.SHARE, MasteryAction.Action.TELL, MasteryAction.Action.BOAST, MasteryAction.Action.COMPARE};
         String[] labels = {"show", "tell", "boast", "compare"};
         for (int i = 0; i < actions.length; i++) {
             final MasteryAction.Action action = actions[i];
-            socialButtons.add(addRenderableWidget(new InkButton(dx, y + h - 103 + i * 18, dw, 17, Component.translatable("mastery.social.menu." + labels[i]), () -> {
+            socialButtons.add(addRenderableWidget(new InkButton(dx + 4, y + h - 103 + i * 18, dw - 8, 17, Component.translatable("mastery.social.menu." + labels[i]), () -> {
                 MasteryClient.request(action, selected); socialOpen = false; refresh();
             })));
         }
@@ -174,9 +174,10 @@ public final class MasteryScreen extends JournalScreen {
         levels.visible = !board && regular && MasteryClient.rules() != null;
         inspect.visible = !board && v != null && v.tier() > 0;
         var footer = java.util.stream.Stream.of(inspect, levels, research, share, guide).filter(b -> b.visible).toList();
-        int buttonWidth = footer.isEmpty() ? 0 : (w - 24 - (footer.size() - 1) * 4) / footer.size();
+        int buttonGap = footer.size() == 3 ? 5 : 4;
+        int buttonWidth = footer.isEmpty() ? 0 : (w - 24 - (footer.size() - 1) * buttonGap) / footer.size();
         for (int i = 0; i < footer.size(); i++) {
-            var b = footer.get(i); b.setX(x + 12 + i * (buttonWidth + 4)); b.setY(y + h - 26); b.setWidth(buttonWidth); b.setHeight(18);
+            var b = footer.get(i); b.setX(x + 12 + i * (buttonWidth + buttonGap)); b.setY(y + h - 26); b.setWidth(buttonWidth); b.setHeight(18);
         }
         if (!share.visible) socialOpen = false;
         for (var b : socialButtons) b.visible = socialOpen;
@@ -188,13 +189,13 @@ public final class MasteryScreen extends JournalScreen {
         if (board()) {
             g.fill(x + bw, y + 29, x + w - 4, y + h - 35, MasteryUi.SURFACE);
             g.fill(x + bw, y + 29, x + bw + 1, y + h - 35, MasteryUi.TRACK);
-        } else g.fill(x + 110, y + 56, x + 111, y + h - 45, MasteryUi.TRACK);
+        }
         Component heading = board() || selected() == null ? category.isEmpty() ? title : Component.translatable(categories().stream().filter(c -> c.id().equals(category)).findFirst().orElse(categories().getFirst()).nameKey()) : selected().displayName();
         MasteryUi.text(g, heading, x + 12, y + 10, w - 132, MasteryUi.INK);
         String ownerText = font.plainSubstrByWidth(ownerName, 96);
-        g.drawString(font, ownerText, x + w - 30 - font.width(ownerText), y + 10, MasteryUi.MUTED, false);
+        g.drawString(font, ownerText, x + w - 34 - font.width(ownerText), y + 10, MasteryUi.MUTED, false);
         if (board()) { if (achievements) renderAchievements(g); renderBoard(g); } else renderCard(g);
-        if (socialOpen) { g.fill(x + 116, y + h - 106, x + w - 10, y + h - 29, MasteryUi.EDGE); g.fill(x + 117, y + h - 105, x + w - 11, y + h - 30, MasteryUi.PAPER); }
+        if (socialOpen) MasteryUi.card(g, x + 112, y + h - 106, w - 124, 78);
         super.renderJournal(g, mx, my, dt);
         if (board()) {
             EntryView hovered = null;
@@ -207,10 +208,15 @@ public final class MasteryScreen extends JournalScreen {
         }
     }
     private void renderBoard(GuiGraphics g) {
-        g.fill(x + 12, y + 54, x + bw - 12, y + 75, MasteryUi.SURFACE);
+        MasteryUi.searchField(g, x + 12, y + 54, bw - 24, 21, search.isFocused());
         if (!achievements && category.equals(CollectionMilestones.CATEGORY)) MasteryUi.text(g, Component.translatable("mastery.medal.category_hint"), x + 14, y + 84, bw - 28, MasteryUi.MUTED);
         var entries = filtered();
-        if (entries.isEmpty()) MasteryUi.paragraph(g, Component.translatable("mastery.no_results"), x + 30, y + (achievements ? 146 : 120), bw - 60, 3, MasteryUi.MUTED);
+        if (entries.isEmpty()) {
+            int top = y + (achievements ? 145 : 111);
+            MasteryUi.card(g, x + 24, top, bw - 48, achievements ? 52 : 78);
+            MasteryUi.paragraph(g, Component.translatable("mastery.no_results"), x + 35, top + 13, bw - 70, 3, MasteryUi.MUTED);
+            MasteryUi.divider(g, x + 40, top + (achievements ? 42 : 65), bw - 80);
+        }
         int slots = achievements ? statRows.size() : cols * rows, pages = Math.max(1, (entries.size() + slots - 1) / slots);
         Component caption = Component.translatable("mastery.board_count", entries.size(), page + 1, pages);
         g.drawString(font, caption, x + (bw - font.width(caption)) / 2, y + h - 21, MasteryUi.MUTED, false);
@@ -220,38 +226,49 @@ public final class MasteryScreen extends JournalScreen {
         var defs = MasteryClient.catalog().stream().filter(d -> MasteryClient.inCategory(d.id(), category)).toList();
         var stats = CollectionStats.of(defs, MasteryClient.entries(owner), rules.levels());
         metric(g, 0, category.equals(CollectionMilestones.CATEGORY) ? "mastery.stats.medals" : "mastery.stats.unique", stats.unlocked(), stats.total());
-        if (category.equals(CollectionMilestones.CATEGORY)) MasteryUi.paragraph(g, Component.translatable("mastery.medal.automatic"), x + 14 + (bw - 24) / 3, y + 87, (bw - 24) * 2 / 3 - 12, 3, MasteryUi.MUTED);
+        if (category.equals(CollectionMilestones.CATEGORY)) {
+            int left = x + 108, width = bw - 120;
+            MasteryUi.card(g, left, y + 81, width, 42);
+            MasteryUi.paragraph(g, Component.translatable("mastery.medal.automatic"), left + 6, y + 87, width - 12, 3, MasteryUi.MUTED);
+        }
         else { metric(g, 1, "mastery.stats.levels", stats.levels(), stats.totalLevels()); metric(g, 2, "mastery.stats.mastered", stats.mastered(), stats.total()); }
-        MasteryUi.text(g, Component.translatable(category.equals(CollectionMilestones.CATEGORY) ? "mastery.medal.goals" : "mastery.stats.list"), x + 14, y + 129, bw - 28, MasteryUi.MUTED);
+        MasteryUi.text(g, Component.translatable(category.equals(CollectionMilestones.CATEGORY) ? "mastery.medal.goals" : "mastery.stats.list"), x + 12, y + 129, bw - 24, MasteryUi.ACCENT);
+        MasteryUi.divider(g, x + 12, y + 139, bw - 24);
     }
     private void metric(GuiGraphics g, int n, String key, long value, long max) {
-        int left = x + 14 + n * (bw - 24) / 3, width = (bw - 24) / 3 - 10;
-        MasteryUi.text(g, Component.translatable(key), left, y + 86, width, MasteryUi.MUTED);
-        MasteryUi.text(g, Component.literal(value + " / " + max), left, y + 99, width, MasteryUi.INK);
-        MasteryUi.progress(g, left, y + 114, width, max == 0 ? 0 : value / (float) max, MasteryUi.ACCENT);
+        int width = (bw - 32) / 3, left = x + 12 + n * (width + 4);
+        MasteryUi.card(g, left, y + 81, width, 42);
+        MasteryUi.text(g, Component.translatable(key), left + 6, y + 86, width - 12, MasteryUi.MUTED);
+        MasteryUi.text(g, Component.literal(value + " / " + max), left + 6, y + 99, width - 12, MasteryUi.INK);
+        MasteryUi.progress(g, left + 6, y + 114, width - 12, max == 0 ? 0 : value / (float) max, MasteryUi.ACCENT);
     }
     private void renderStatRow(GuiGraphics g, int slot, boolean lit) {
         var list = filtered(); int index = page * statRows.size() + slot; if (index >= list.size()) return;
         EntryView v = list.get(index); int ry = y + 142 + slot * 22;
-        if (lit) g.fill(x + 12, ry, x + bw - 12, ry + 20, MasteryUi.HOVER);
-        int color = v.tier() == 0 ? MasteryUi.MUTED : MasteryUi.medalColor(v); g.fill(x + 13, ry + 5, x + 16, ry + 10, color);
+        int color = v.tier() == 0 ? MasteryUi.MUTED : MasteryUi.medalColor(v);
+        MasteryUi.card(g, x + 12, ry, bw - 24, 20);
+        if (lit) { g.fill(x + 14, ry + 2, x + bw - 15, ry + 17, MasteryUi.HOVER); InkButton.corners(g, x + 12, ry, bw - 24, 19, MasteryUi.ACCENT); }
+        g.fill(x + 13, ry + 3, x + 15, ry + 16, color);
         Component name = v.milestone() == null ? v.displayName() : Component.translatable("mastery.medal.short", v.milestone().count(), roman(v.milestone().tier()));
         if (v.milestone() != null && !v.milestone().category().isEmpty()) {
-            visuals.head(g, v, x + 20, ry + 2, 16);
+            visuals.head(g, v, x + 18, ry + 2, 16);
             name = Component.literal(v.milestone().count() + " · " + roman(v.milestone().tier()));
-            MasteryUi.text(g, name, x + 40, ry + 5, bw - 203, MasteryUi.INK);
-        } else MasteryUi.text(g, name, x + 21, ry + 5, bw - 184, MasteryUi.INK);
+            MasteryUi.text(g, name, x + 38, ry + 5, bw - 216, MasteryUi.INK);
+        } else MasteryUi.text(g, name, x + 18, ry + 5, bw - 196, MasteryUi.INK);
         long max = v.milestone() != null ? v.required() : MasteryClient.rules() == null ? 0 : MasteryClient.rules().levels();
         long value = v.milestone() != null ? Math.min(v.actions(), max) : v.tier();
-        MasteryUi.text(g, Component.literal(value + " / " + max), x + bw - 151, ry + 4, 43, MasteryUi.INK);
-        MasteryUi.progress(g, x + bw - 106, ry + 6, 91, max == 0 ? 0 : value / (float) max, color);
+        String count = MasteryUi.fit(font, value + " / " + max, 62);
+        g.drawString(font, count, x + bw - 112 - font.width(count), ry + 5, MasteryUi.INK, false);
+        MasteryUi.progress(g, x + bw - 106, ry + 7, 88, max == 0 ? 0 : value / (float) max, color);
     }
     private void renderCard(GuiGraphics g) {
-        EntryView v = selected(); if (v == null) return; int dx = x + 118, dw = w - 130;
+        EntryView v = selected(); if (v == null) return; int dx = x + 118, dw = w - 136;
+        MasteryUi.medalMount(g, x + 12, y + 55, 94, v.boss() && v.tier() == 0 ? 132 : 116);
+        MasteryUi.card(g, dx - 6, y + 55, dw + 12, h - 96);
+        MasteryUi.section(g, v.milestone() == null && v.tier() > 0 ? Component.translatable("mastery.card.progress") : MasteryUi.stage(v), dx, y + 62, dw);
         if (v.boss() && v.tier() == 0) {
             visuals.full(g, v, x + 59, y + 114, 80);
             MasteryUi.text(g, Component.translatable(v.researchedAt() > 0 ? "mastery.boss.studied" : "mastery.boss.unknown"), x + 14, y + 168, 90, MasteryUi.MUTED);
-            MasteryUi.text(g, MasteryUi.stage(v), dx, y + 62, dw, MasteryUi.ACCENT);
             MasteryUi.paragraph(g, Component.translatable("mastery.boss.rules"), dx, y + 82, dw, 4, MasteryUi.INK);
             MasteryUi.progress(g, dx, y + 139, dw, Math.min(1, v.actions() / 3f), MasteryUi.ACCENT);
             MasteryUi.paragraph(g, MasteryUi.next(v), dx, y + 157, dw, 3, MasteryUi.MUTED);
@@ -261,7 +278,6 @@ public final class MasteryScreen extends JournalScreen {
             TrophyMedal.draw(g, visuals, v, x + 59, y + 102, 87, -14, -6, 0, 0, v.tier() == 0, 1, ownerName);
             var goal = v.milestone();
             MasteryUi.text(g, Component.translatable("mastery.tier", roman(goal.tier())), x + 20, y + 154, 82, MasteryUi.tierColor(goal.tier()));
-            MasteryUi.text(g, MasteryUi.stage(v), dx, y + 62, dw, MasteryUi.ACCENT);
             MasteryUi.paragraph(g, v.collectionRequirement(), dx, y + 82, dw, 4, MasteryUi.INK);
             MasteryUi.progress(g, dx, y + 134, dw, Math.min(1, v.actions() / (float) goal.count()), MasteryUi.ACCENT);
             MasteryUi.paragraph(g, MasteryUi.next(v), dx, y + 147, dw, 2, MasteryUi.MUTED);
@@ -269,14 +285,13 @@ public final class MasteryScreen extends JournalScreen {
         }
         if (!MasteryClient.entries(owner).containsKey(v.id())) {
             TrophyEmblem.drawLocked(g, visuals, v, x + 44, y + 82, false);
-            g.drawWordWrap(font, Component.translatable(MasteryClient.researchMode() ? "mastery.hint.scan" : "mastery.hint.classic"), dx, y + 70, dw, MasteryUi.INK); return;
+            MasteryUi.paragraph(g, Component.translatable(MasteryClient.researchMode() ? "mastery.hint.scan" : "mastery.hint.classic"), dx, y + 86, dw, 6, MasteryUi.INK); return;
         }
         if (v.tier() > 0) {
             TrophyMedal.draw(g, visuals, v, x + 59, y + 102, 87, -14, -6, 0, 0, false, 1, ownerName);
         } else visuals.full(g, v, x + 59, y + 103, 88);
         Component tier = v.tier() == 0 ? Component.translatable("mastery.discovered_short") : Component.translatable("mastery.tier", roman(v.tier()));
         g.drawString(font, tier, x + 59 - font.width(tier) / 2, y + 154, MasteryUi.tierColor(v.tier()), false);
-        MasteryUi.text(g, v.tier() > 0 ? Component.translatable("mastery.card.progress") : MasteryUi.stage(v), dx, y + 62, dw, MasteryUi.ACCENT);
         Component detail = v.tier() > 0 ? v.nextThreshold() == 0
                 ? Component.translatable(v.plant() ? "mastery.total.plant" : "mastery.total.mob", v.actions())
                 : Component.translatable(v.plant() ? "mastery.count.plant" : "mastery.count.mob", v.actions(), v.nextThreshold())
@@ -291,7 +306,10 @@ public final class MasteryScreen extends JournalScreen {
                 : Component.translatable(v.actions() >= v.required() ? "mastery.card.start" : "mastery.card.practice");
         MasteryUi.paragraph(g, progress, dx, y + 132, dw, 2, MasteryUi.INK);
         if (!v.plant() && v.tier() > 0) {
-            MasteryUi.text(g, Component.translatable("mastery.bonuses", MasteryUi.percent(v.attackBonus()), MasteryUi.percent(v.defenceBonus())), dx, y + 166, dw, MasteryUi.ACCENT);
+            MasteryUi.bonuses(g, dx, y + 165, dw, v.attackBonus(), v.defenceBonus());
+        } else if (v.plant() && v.tier() > 0) {
+            MasteryUi.card(g, dx, y + 165, dw, 29);
+            MasteryUi.text(g, Component.translatable("mastery.level.collectible"), dx + 8, y + 175, dw - 16, MasteryUi.ACCENT);
         }
     }
     private void openGuide() {
@@ -300,7 +318,7 @@ public final class MasteryScreen extends JournalScreen {
     }
     public static String roman(int tier) { return org.bmp.fieldguidemastery.progress.TrophyTier.label(tier); }
     @Override protected boolean clickJournal(double mx, double my, int button) {
-        if (socialOpen && (mx < x + 116 || mx >= x + w - 10 || my < y + h - 106 || my >= y + h - 29)) {
+        if (socialOpen && (mx < x + 112 || mx >= x + w - 12 || my < y + h - 106 || my >= y + h - 28)) {
             socialOpen = false; refresh(); return true;
         }
         if (button == 0 && !board() && selected() != null && selected().tier() > 0

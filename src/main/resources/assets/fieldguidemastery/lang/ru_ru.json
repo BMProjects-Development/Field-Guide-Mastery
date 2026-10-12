@@ -343,5 +343,7 @@
   "mastery.boss.first": "Победи босса, чтобы исследовать его.",
   "mastery.boss.progress": "Победы: %s / %s до следующего трофея",
   "mastery.boss.maximum": "Все трофеи получены. Побед: %s",
-  "mastery.boss.require": "Победи этого босса %s раз."
+  "mastery.boss.require": "Победи этого босса %s раз.",
+  "mastery.stat.attack": "Урон",
+  "mastery.stat.defence": "Защита"
 }

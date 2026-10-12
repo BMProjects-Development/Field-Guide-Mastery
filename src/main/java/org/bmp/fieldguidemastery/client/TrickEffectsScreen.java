@@ -21,10 +21,10 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
     @Override protected void init() {
         prepareJournal();
         w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2; cards.clear();
-        int cardW=(w-35)/COUNT;
-        for(int i=0;i<COUNT;i++) cards.add(addRenderableWidget(new EffectCard(x+10+i*(cardW+5),y+35,cardW,h-128,i)));
-        addRenderableWidget(new InkButton(x+10,y+h-27,54,18,Component.translatable("mastery.inspect.back"),this::onClose));
-        equip=addRenderableWidget(new InkButton(x+w-128,y+h-27,118,18,tr("effects.equip"),()-> { owner.chooseEffect(selected); refresh(); }));
+        int cardW=(w-36)/COUNT;
+        for(int i=0;i<COUNT;i++) cards.add(addRenderableWidget(new EffectCard(x+12+i*(cardW+4),y+35,cardW,h-128,i)));
+        addRenderableWidget(new InkButton(x+12,y+h-26,54,18,Component.translatable("mastery.inspect.back"),this::onClose));
+        equip=addRenderableWidget(new InkButton(x+w-130,y+h-26,118,18,tr("effects.equip"),()-> { owner.chooseEffect(selected); refresh(); }));
         refresh();
     }
     @Override protected void stateChanged() { refresh(); }
@@ -39,17 +39,18 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
         super.renderBackground(g,mx,my,dt); MasteryUi.panel(g,x,y,w,h);
         MasteryUi.text(g,title,x+12,y+10,w-96,MasteryUi.INK);
         g.drawString(font,(unlocked()+1)+" / "+COUNT,x+w-50,y+10,MasteryUi.MUTED,false);
-        MasteryUi.text(g,tr("effects.name."+selected),x+12,y+h-83,w-24,MasteryUi.ACCENT);
+        MasteryUi.card(g,x+12,y+h-88,w-24,57);
+        MasteryUi.text(g,tr("effects.name."+selected),x+18,y+h-83,w-36,MasteryUi.ACCENT);
         Component requirement=selected==0?tr("effects.default"):tr("effects.requirement",
                 TrickRun.format(TrickRun.Mode.BALANCE,TrickRun.thresholds(TrickRun.Mode.BALANCE)[selected-1]),
                 TrickRun.thresholds(TrickRun.Mode.CATCH)[selected-1]);
-        MasteryUi.paragraph(g,requirement,x+12,y+h-67,w-24,2,MasteryUi.INK);
+        MasteryUi.paragraph(g,requirement,x+18,y+h-67,w-36,2,MasteryUi.INK);
         float progress=1;
         if(selected>0 && owner.state()!=null) {
             progress=0;
             for(var mode:TrickRun.Mode.values()) progress=Math.max(progress,owner.state().bests().get(mode.ordinal()).score()/(float)TrickRun.thresholds(mode)[selected-1]);
         }
-        MasteryUi.progress(g,x+12,y+h-40,w-24,progress,MasteryUi.ACCENT);
+        MasteryUi.progress(g,x+18,y+h-40,w-36,progress,MasteryUi.ACCENT);
         MasteryUi.text(g,tr("effects.cosmetic_only"),x+74,y+h-21,w-212,MasteryUi.MUTED);
         super.renderJournal(g,mx,my,dt);
     }
@@ -65,12 +66,13 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
         @Override protected void renderWidget(GuiGraphics g,int mx,int my,float dt) {
             long now=System.nanoTime(); float seconds=Math.clamp((now-last)/1e9f,0,.05f); last=now; age+=seconds;
             boolean locked=index>unlocked(); int ink=locked?0xFF92918B:color(index,MasteryUi.EDGE);
-            g.fill(getX(),getY(),getRight(),getBottom(),selected?MasteryUi.SURFACE:MasteryUi.PAPER);
+            MasteryUi.card(g,getX(),getY(),width,height);
+            if(selected) g.fill(getX()+3,getY()+3,getRight()-3,getBottom()-3,MasteryUi.SURFACE);
             frame(g,getX(),getY(),width,height,index,ink);
             if(selected) g.fill(getX()+5,getBottom()-3,getRight()-5,getBottom()-1,MasteryUi.ACCENT);
             MasteryUi.text(g,tr("effects.short."+index),getX()+6,getY()+9,width-12,locked?MasteryUi.MUTED:MasteryUi.INK);
             int top=getY()+24,bottom=getBottom()-22;
-            g.fill(getX()+5,top,getRight()-5,bottom,locked?0xFF3C3C3A:0xFF302D29);
+            MasteryUi.displayCase(g,getX()+5,top,width-10,bottom-top);
             journalScissor(g,getX()+6,top+1,getRight()-6,bottom-1);
             float cx=getX()+width/2f,cy=(top+bottom)/2f;
             float px=cx+(float)Math.sin(age*2.5)*Math.min(14,width*.18f),py=cy+(float)Math.cos(age*3)*3;
@@ -86,7 +88,7 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
             endJournalScissor(g);
             String status=locked?"effects.locked":owner.state()!=null&&owner.state().cosmetic()==index?"effects.equipped":"effects.unlocked";
             MasteryUi.text(g,tr(status),getX()+6,getBottom()-15,width-12,locked?MasteryUi.MUTED:MasteryUi.ACCENT);
-            if(isHoveredOrFocused()) g.renderOutline(getX()-1,getY()-1,width+2,height+2,MasteryUi.ACCENT);
+            if(isHoveredOrFocused()) InkButton.corners(g,getX()-1,getY()-1,width+2,height+2,MasteryUi.ACCENT);
         }
     }
     private static void frame(GuiGraphics g,int x,int y,int w,int h,int tier,int color) {
@@ -103,8 +105,8 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
         }
         if(tier>=3) {
             int center=x+w/2;
-            g.fill(center-5,y-2,center+6,y+3,color); g.fill(center-2,y-4,center+3,y+5,color);
-            for(int i=0;i<3;i++) { g.fill(x-1,y+12+i*4,x+3,y+14+i*4,color); g.fill(x+w-3,y+12+i*4,x+w+1,y+14+i*4,color); }
+            g.fill(center-5,y+1,center+6,y+3,color); g.fill(center-2,y+1,center+3,y+6,color);
+            for(int i=0;i<3;i++) { g.fill(x+1,y+12+i*4,x+4,y+14+i*4,color); g.fill(x+w-4,y+12+i*4,x+w-1,y+14+i*4,color); }
         }
     }
 }
