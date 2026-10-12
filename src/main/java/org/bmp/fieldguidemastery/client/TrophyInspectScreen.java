@@ -51,24 +51,24 @@ public final class TrophyInspectScreen extends JournalScreen {
         card.selected=!actions;
         var toys=addRenderableWidget(new InkButton(x+detailX+(detailW+4)/2,y+33,(detailW-4)/2,20,Component.translatable("mastery.inspect.actions"),()->{ actions=true; rebuildWidgets(); }));
         toys.selected=actions;
-        if (actions) addRenderableWidget(new InkButton(x+detailX,y+h-26,detailW,18,Component.translatable("mastery.coin.play_short"),()-> {
-            if(coinSession.medal.isEmpty() && !locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id())) coinSession.medal=entry.id();
-            minecraft.setScreen(new CoinGameScreen(this,coinSession,false));
-        }));
         var help=addRenderableWidget(new InkButton(x+12,y+h-26,22,18,Component.literal("?"),()->{}));
         help.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.controls").append("\n").append(Component.translatable("mastery.inspect.touch"))));
         if(!actions) return;
-        var tricks=addRenderableWidget(new InkButton(x+detailX,y+176,detailW,18,Component.translatable("mastery.tricks.title"),()->minecraft.setScreen(new TrickScreen(this,entry))));
+        var tricks=addRenderableWidget(new InkButton(x+detailX,y+155,detailW,18,Component.translatable("mastery.tricks.title"),()->minecraft.setScreen(new TrickScreen(this,entry))));
         tricks.active=!locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id());
         tricks.setTooltip(Tooltip.create(Component.translatable("mastery.tricks.intro")));
-        addRenderableWidget(new InkButton(x+detailX, y+122, detailW, 17, Component.translatable("mastery.inspect.reset"), () -> {
+        addRenderableWidget(new InkButton(x+detailX,y+177,detailW,18,Component.translatable("mastery.coin.play_short"),()-> {
+            if(coinSession.medal.isEmpty() && !locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id())) coinSession.medal=entry.id();
+            minecraft.setScreen(new CoinGameScreen(this,coinSession,false));
+        }));
+        addRenderableWidget(new InkButton(x+detailX, y+107, detailW, 17, Component.translatable("mastery.inspect.reset"), () -> {
             motion.reset(); zoom=1; effects.clear(); catchAge=1; lastCatch=MedalMotion.Catch.NONE; lastTap=0;
         }));
-        var flip=addRenderableWidget(new InkButton(x+detailX,y+63,detailW,22,Component.translatable("mastery.inspect.flip"),this::flip) {
+        var flip=addRenderableWidget(new InkButton(x+detailX,y+63,detailW,18,Component.translatable("mastery.inspect.flip"),this::flip) {
             @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {}
         });
         flip.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.flip_hint")));
-        var toss=addRenderableWidget(new InkButton(x+detailX,y+91,detailW,22,Component.translatable("mastery.inspect.toss"),() -> {
+        var toss=addRenderableWidget(new InkButton(x+detailX,y+85,detailW,18,Component.translatable("mastery.inspect.toss"),() -> {
             turning=false; lastTap=0; catchAge=1; motion.toss(); metalSound(1.1f);
         }) { @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {} });
         toss.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.toss_hint")));
@@ -171,10 +171,10 @@ public final class TrophyInspectScreen extends JournalScreen {
         previousYaw=motion.yaw();
         MasteryUi.panel(g,x,y,w,h);
         MasteryUi.displayCase(g,x+12,y+30,displayW-12,h-65);
-        MasteryUi.card(g,x+detailX-6,y+57,detailW+12,actions?89:140);
+        MasteryUi.card(g,x+detailX-6,y+57,detailW+12,actions?71:140);
         if(actions) {
-            MasteryUi.card(g,x+detailX-6,y+153,detailW+12,47);
-            MasteryUi.text(g,Component.translatable("mastery.inspect.games"),x+detailX,y+160,detailW,MasteryUi.ACCENT);
+            MasteryUi.card(g,x+detailX-6,y+135,detailW+12,67);
+            MasteryUi.text(g,Component.translatable("mastery.inspect.games"),x+detailX,y+142,detailW,MasteryUi.ACCENT);
         } else MasteryUi.divider(g,x+detailX,y+95,detailW);
         int inset=Math.round(motion.lift()*14), shadowAlpha=Math.round(18*(1-motion.lift()*.4f));
         for (int i = 0; i < 7; i++) g.fill(x+18+i*3+inset,y+h-53-i/2,x+displayW-18-i*3-inset,y+h-47+i/2,shadowAlpha<<24);
