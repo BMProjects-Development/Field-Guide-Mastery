@@ -78,7 +78,7 @@ public final class MasteryClient {
     public static boolean researchMode() { return MasteryConfig.MODE.get() == MasteryConfig.Mode.RESEARCH; }
     public static boolean observed(Object entry) { return researchMode() && entry(entry) != null; }
     public static boolean awaitingResearch(Object entry) {
-        EntryView view = entry(entry); return researchMode() && view != null && view.researchedAt() == 0;
+        EntryView view = entry(entry); return researchMode() && view != null && !view.boss() && view.researchedAt() == 0;
     }
     public static boolean researching() { return !active.isEmpty(); }
     public static String activeResearch() { return active; }

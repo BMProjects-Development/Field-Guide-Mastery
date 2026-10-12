@@ -19,7 +19,8 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
     }
     private int unlocked() { return owner.state()==null?0:owner.state().unlocked(); }
     @Override protected void init() {
-        w=Math.min(480,width-12); h=Math.min(280,height-12); x=(width-w)/2; y=(height-h)/2; cards.clear();
+        prepareJournal();
+        w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2; cards.clear();
         int cardW=(w-35)/COUNT;
         for(int i=0;i<COUNT;i++) cards.add(addRenderableWidget(new EffectCard(x+10+i*(cardW+5),y+35,cardW,h-128,i)));
         addRenderableWidget(new InkButton(x+10,y+h-27,54,18,Component.translatable("mastery.inspect.back"),this::onClose));
@@ -34,7 +35,7 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
         equip.setMessage(tr(owner.waiting()?"waiting":wearing?"effects.equipped":selected>unlocked()?"effects.locked":"effects.equip"));
         for(var card:cards) card.selected=card.index==selected;
     }
-    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+    @Override protected void renderJournal(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt); MasteryUi.panel(g,x,y,w,h);
         MasteryUi.text(g,title,x+12,y+10,w-96,MasteryUi.INK);
         g.drawString(font,(unlocked()+1)+" / "+COUNT,x+w-50,y+10,MasteryUi.MUTED,false);
@@ -50,7 +51,7 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
         }
         MasteryUi.progress(g,x+12,y+h-40,w-24,progress,MasteryUi.ACCENT);
         MasteryUi.text(g,tr("effects.cosmetic_only"),x+74,y+h-21,w-212,MasteryUi.MUTED);
-        super.render(g,mx,my,dt);
+        super.renderJournal(g,mx,my,dt);
     }
     private final class EffectCard extends InkButton {
         private final int index;
@@ -70,7 +71,7 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
             MasteryUi.text(g,tr("effects.short."+index),getX()+6,getY()+9,width-12,locked?MasteryUi.MUTED:MasteryUi.INK);
             int top=getY()+24,bottom=getBottom()-22;
             g.fill(getX()+5,top,getRight()-5,bottom,locked?0xFF3C3C3A:0xFF302D29);
-            g.enableScissor(getX()+6,top+1,getRight()-6,bottom-1);
+            journalScissor(g,getX()+6,top+1,getRight()-6,bottom-1);
             float cx=getX()+width/2f,cy=(top+bottom)/2f;
             float px=cx+(float)Math.sin(age*2.5)*Math.min(14,width*.18f),py=cy+(float)Math.cos(age*3)*3;
             float size=Math.min(42,Math.min(width-20,(bottom-top)*.65f));
@@ -82,7 +83,7 @@ public final class TrickEffectsScreen extends TrickCompanionScreen {
             }
             TrophyMedal.draw(g,visuals,owner.medal(),px,py,size,locked?-18:(float)Math.sin(age)*25,-8,0,0,locked,1);
             if(!locked) particles.render(g);
-            g.disableScissor();
+            endJournalScissor(g);
             String status=locked?"effects.locked":owner.state()!=null&&owner.state().cosmetic()==index?"effects.equipped":"effects.unlocked";
             MasteryUi.text(g,tr(status),getX()+6,getBottom()-15,width-12,locked?MasteryUi.MUTED:MasteryUi.ACCENT);
             if(isHoveredOrFocused()) g.renderOutline(getX()-1,getY()-1,width+2,height+2,MasteryUi.ACCENT);

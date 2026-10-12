@@ -335,5 +335,13 @@
   "mastery.medal.locked": "Collection goal",
   "mastery.medal.category_hint": "Choose a category on the right to see its medals",
   "mastery.medal.automatic": "Awarded automatically. Goals match this modpack.",
-  "mastery.medal.design_hint": "Symbol: category. Number and frame: collection goal."
+  "mastery.medal.design_hint": "Symbol: category. Number and frame: collection goal.",
+  "mastery.boss.researched": "%s researched. The first trophy requires 3 victories.",
+  "mastery.boss.rules": "1 victory researches the boss. 3 earn trophy I, 5 earn II. See Ranks for the remaining goals.",
+  "mastery.boss.studied": "Researched",
+  "mastery.boss.unknown": "Unresearched",
+  "mastery.boss.first": "Defeat this boss to research it.",
+  "mastery.boss.progress": "Victories: %s / %s for the next trophy",
+  "mastery.boss.maximum": "All trophies earned. Victories: %s",
+  "mastery.boss.require": "Defeat this boss %s times."
 }

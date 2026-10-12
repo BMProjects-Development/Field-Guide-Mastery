@@ -86,18 +86,28 @@ public final class CollectionMilestones {
     }
     public static Map<String, List<Integer>> countByScope(Map<String, ? extends Collection<String>> groups,
                                                          Map<String, EntryProgress> progress, int[] thresholds) {
+        return countByScope(groups, progress, thresholds, id -> false);
+    }
+    public static Map<String, List<Integer>> countByScope(Map<String, ? extends Collection<String>> groups,
+                                                         Map<String, EntryProgress> progress, int[] thresholds,
+                                                         java.util.function.Predicate<String> bosses) {
         Map<String, List<Integer>> result = new LinkedHashMap<>();
-        groups.forEach((scope, ids) -> result.put(scope, Arrays.stream(count(ids, progress, thresholds)).boxed().toList()));
+        groups.forEach((scope, ids) -> result.put(scope, Arrays.stream(count(ids, progress, thresholds, bosses)).boxed().toList()));
         return Map.copyOf(result);
     }
     public static int[] count(Collection<String> catalog, Map<String, EntryProgress> progress, int[] thresholds) {
+        return count(catalog, progress, thresholds, id -> false);
+    }
+    public static int[] count(Collection<String> catalog, Map<String, EntryProgress> progress, int[] thresholds,
+                              java.util.function.Predicate<String> bosses) {
         int tiers = thresholds.length + 1;
         int[] counts = new int[tiers + 1];
         for (String id : new HashSet<>(catalog)) {
             if (parse(id) != null) continue;
             EntryProgress entry = progress.get(id);
             if (entry == null || !entry.researched()) continue;
-            counts[Math.min(tiers, entry.tier(thresholds))]++;
+            int tier = bosses.test(id) ? BossRules.tier(entry, tiers) : entry.tier(thresholds);
+            if (tier > 0) counts[Math.min(tiers, tier)]++;
         }
         for (int tier = tiers - 1; tier >= 1; tier--) counts[tier] += counts[tier + 1];
         return counts;

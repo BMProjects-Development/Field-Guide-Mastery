@@ -8,7 +8,7 @@ import org.bmp.fieldguidemastery.progress.TrophyRules;
 import java.util.*;
 
 /** Every preview is derived from the server rules; visiting a tier never changes progress. */
-public final class TrophyLevelsScreen extends Screen {
+public final class TrophyLevelsScreen extends JournalScreen {
     private final EntryView entry;
     private final Screen parent;
     private final String ownerName;
@@ -28,12 +28,14 @@ public final class TrophyLevelsScreen extends Screen {
     private EntryView preview(int tier) {
         var r = rules();
         return new EntryView(entry.id(), entry.target(), entry.nameKey(), entry.plant(), entry.actions(), entry.researchedAt(),
-                tier, r.practice(), r.required(tier), r.bonus(tier, entry.plant(), false), r.bonus(tier, entry.plant(), true));
+                tier, entry.boss() ? 1 : r.practice(), entry.boss() ? org.bmp.fieldguidemastery.progress.BossRules.required(tier) : r.required(tier),
+                r.bonus(tier, entry.plant(), false), r.bonus(tier, entry.plant(), true), true, entry.boss());
     }
     @Override protected void init() {
-        w = Math.min(420, width - 12); h = Math.min(260, height - 12); x = (width - w) / 2; y = (height - h) / 2;
+        prepareJournal();
+        w = JOURNAL_WIDTH; h = JOURNAL_HEIGHT; x = (width - w) / 2; y = (height - h) / 2;
         slots = Math.max(1, Math.min(rules() == null ? 7 : rules().levels(), (w - 60) / 34)); page = (selected - 1) / slots;
-        addRenderableWidget(new InkButton(x + 8, y + 30, w - 24, 19, Component.translatable("mastery.back_card"), this::onClose));
+        addRenderableWidget(new InkButton(x + 12, y + h - 26, 108, 18, Component.translatable("mastery.back_card"), this::onClose));
         addRenderableWidget(new InkButton(x + w - 23, y + 6, 16, 16, Component.literal("×"), this::onClose));
         levels.clear();
         for (int i = 0; i < slots; i++) {
@@ -52,7 +54,7 @@ public final class TrophyLevelsScreen extends Screen {
         previous = addRenderableWidget(new InkButton(x + 5, y + 60, 18, 17, Component.literal("‹"), () -> { page--; refresh(); }));
         next = addRenderableWidget(new InkButton(x + w - 23, y + 60, 18, 17, Component.literal("›"), () -> { page++; refresh(); }));
         refresh();
-        var inspect = addRenderableWidget(new InkButton(x + 24, y + h - 30, 84, 20, Component.translatable("mastery.inspect"),
+        var inspect = addRenderableWidget(new InkButton(x + w - 120, y + h - 26, 108, 18, Component.translatable("mastery.inspect"),
                 () -> minecraft.setScreen(new TrophyInspectScreen(preview(selected), selected > entry.tier(), this, ownerName))));
         inspect.active = rules() != null;
     }
@@ -67,7 +69,7 @@ public final class TrophyLevelsScreen extends Screen {
         previous.visible = next.visible = max > slots; previous.active = page > 0; next.active = (page + 1) * slots < max;
     }
     @Override public void tick() { refresh(); }
-    @Override public void render(GuiGraphics g, int mx, int my, float dt) {
+    @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
         super.renderBackground(g, mx, my, dt);
         MasteryUi.panel(g, x, y, w, h);
         MasteryUi.text(g, entry.displayName(), x + 12, y + 10, w - 48, MasteryUi.INK);
@@ -80,22 +82,23 @@ public final class TrophyLevelsScreen extends Screen {
             g.pose().pushPose(); g.pose().translate(x + 34, y + 111, 0); g.pose().scale(2, 2, 1);
             if (locked) TrophyEmblem.drawLocked(g, visuals, v, 0, 0, false); else TrophyEmblem.draw(g, visuals, v, 0, 0, false);
             g.pose().popPose();
-            Component requirement = selected == 1 && !MasteryClient.researchMode() ? Component.translatable("mastery.level.classic")
+            Component requirement = entry.boss() ? Component.translatable("mastery.boss.require", org.bmp.fieldguidemastery.progress.BossRules.required(selected))
+                    : selected == 1 && !MasteryClient.researchMode() ? Component.translatable("mastery.level.classic")
                     : Component.translatable(entry.plant() ? "mastery.level.require.plant" : "mastery.level.require.mob", rules().required(selected));
             MasteryUi.paragraph(g, requirement, x + 122, y + 141, w - 136, 2, MasteryUi.INK);
-            if (selected == 1 && MasteryClient.researchMode()) MasteryUi.text(g, Component.translatable("mastery.level.research"), x + 122, y + 165, w - 136, MasteryUi.MUTED);
+            if (selected == 1 && MasteryClient.researchMode() && !entry.boss()) MasteryUi.text(g, Component.translatable("mastery.level.research"), x + 122, y + 165, w - 136, MasteryUi.MUTED);
             if (!entry.plant()) {
                 MasteryUi.text(g, Component.translatable("mastery.bonuses", MasteryUi.percent(v.attackBonus()), MasteryUi.percent(v.defenceBonus())), x + 122, y + 185, w - 136, MasteryUi.ACCENT);
             } else MasteryUi.text(g, Component.translatable("mastery.level.collectible"), x + 122, y + 185, w - 136, MasteryUi.MUTED);
         }
-        super.render(g, mx, my, dt);
+        super.renderJournal(g, mx, my, dt);
     }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+    @Override protected boolean scrollJournal(double mx, double my, double horizontal, double vertical) {
         if (vertical != 0 && mx >= x && mx < x + w && my >= y + 50 && my < y + 95) {
             page += vertical > 0 ? -1 : 1; refresh(); return true;
         }
-        return super.mouseScrolled(mx, my, horizontal, vertical);
+        return super.scrollJournal(mx, my, horizontal, vertical);
     }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float dt) {}
     @Override public void onClose() { minecraft.setScreen(parent); }

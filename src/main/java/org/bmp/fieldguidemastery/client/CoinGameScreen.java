@@ -10,7 +10,7 @@ import net.minecraft.sounds.SoundEvents;
 import org.bmp.fieldguidemastery.network.*;
 import java.util.*;
 
-public final class CoinGameScreen extends Screen {
+public final class CoinGameScreen extends JournalScreen {
     private final Screen parent;
     private final CoinSession session;
     private final TrophyVisuals visuals=new TrophyVisuals();
@@ -26,7 +26,8 @@ public final class CoinGameScreen extends Screen {
         state=CoinClient.state();
     }
     @Override protected void init() {
-        w=Math.min(420,width-12); h=Math.min(260,height-12); x=(width-w)/2; y=(height-h)/2;
+        prepareJournal();
+        w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2;
         rightX=w/2+6; rightW=w-rightX-12; coinX=(rightX-4)/2;
         lastFrame=System.nanoTime();
         if(session.medal.isEmpty() && !medals().isEmpty()) session.medal=medals().getFirst().id();
@@ -58,7 +59,7 @@ public final class CoinGameScreen extends Screen {
         choose.active=!busy(); choose.selected=picking;
         choose.setTooltip(Tooltip.create(Component.translatable("mastery.coin.choose_hint")));
         if(picking) { picker(); return; }
-        var help=button(w-32,h-24,20,"?",()->{});
+        var help=button(12,h-26,20,"?",()->{});
         help.setTooltip(Tooltip.create(Component.translatable(network?"mastery.coin.world_hint":"mastery.coin.session_hint")));
         if(!network || state==null || state.phase()==CoinState.Phase.LOBBY) {
             int sy=network?61:108;
@@ -70,13 +71,13 @@ public final class CoinGameScreen extends Screen {
             tails.setTooltip(Tooltip.create(Component.translatable("mastery.coin.tails_hint")));
         }
         if(!network) {
-            var toss=button(rightX,140,rightW,"mastery.coin.toss",()->{
+            var toss=button(rightX,h-26,rightW,"mastery.coin.toss",()->{
                 if(selected()==null || session.flight.active()) return;
                 session.toss(minecraft.level.random.nextBoolean()); sound(true); rebuild();
             }); toss.active=selected()!=null && !session.flight.active();
             toss.primary();
         } else if(state==null) {
-            button(rightX,140,rightW,"mastery.coin.refresh",CoinClient::refresh);
+            button(rightX,h-26,rightW,"mastery.coin.refresh",CoinClient::refresh);
         } else switch(state.phase()) {
             case LOBBY -> {
                 button(rightX,82,(rightW-4)/2,"mastery.coin.players",()->{ ranking=false; rebuild(); }).selected=!ranking;
@@ -95,18 +96,18 @@ public final class CoinGameScreen extends Screen {
                     button(rightX+26,147,22,"›",()->{ playerPage=Math.min((list.size()-1)/3,playerPage+1); rebuild(); });
                 }
                 button(w-70,147,58,"mastery.coin.refresh",CoinClient::refresh);
-                var invite=button(rightX,167,rightW,"mastery.coin.invite",()->{
+                var invite=button(rightX,h-26,rightW,"mastery.coin.invite",()->{
                     var coin=selected(); if(coin!=null) CoinClient.send(CoinAction.Action.INVITE,opponent,coin.id(),choiceHeads);
                 }); invite.active=!ranking && selected()!=null && state.players().stream().anyMatch(p->p.id().equals(opponent));
                 invite.primary();
                 invite.setTooltip(Tooltip.create(Component.translatable("mastery.coin.invite_hint")));
             }
             case WAITING, INVITED -> {
-                if(state.phase()==CoinState.Phase.INVITED) button(rightX,133,rightW,"mastery.coin.accept",()->CoinClient.send(CoinAction.Action.ACCEPT,state.match(),"",true));
-                button(rightX,156,rightW,state.phase()==CoinState.Phase.INVITED?"mastery.coin.decline":"mastery.coin.cancel",()->CoinClient.send(CoinAction.Action.CANCEL,state.match(),"",true));
+                if(state.phase()==CoinState.Phase.INVITED) button(rightX,h-49,rightW,"mastery.coin.accept",()->CoinClient.send(CoinAction.Action.ACCEPT,state.match(),"",true)).primary();
+                button(rightX,h-26,rightW,state.phase()==CoinState.Phase.INVITED?"mastery.coin.decline":"mastery.coin.cancel",()->CoinClient.send(CoinAction.Action.CANCEL,state.match(),"",true));
             }
             case RESULT -> {
-                var again=button(rightX,158,rightW,"mastery.coin.again",()->{ animated=CoinAction.NONE; networkLanded=false; CoinClient.refresh(); });
+                var again=button(rightX,h-26,rightW,"mastery.coin.again",()->{ animated=CoinAction.NONE; networkLanded=false; CoinClient.refresh(); });
                 again.active=!networkFlight.active();
             }
             default -> {}
@@ -169,7 +170,7 @@ public final class CoinGameScreen extends Screen {
         rebuild();
     }
     private void sound(boolean launch) { minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.CHAIN_HIT,launch?1.35f:.75f,.22f)); }
-    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+    @Override protected void renderJournal(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
         long now=System.nanoTime(); double elapsed=Math.max(0,(now-lastFrame)/1_000_000_000d); lastFrame=now;
         if(!network && session.advance(elapsed)) rebuild();
@@ -182,9 +183,9 @@ public final class CoinGameScreen extends Screen {
         if(picking) {
             g.fill(x+16,y+78,x+w-87,y+79,MasteryUi.EDGE);
             if(filtered().isEmpty()) g.drawCenteredString(font,Component.translatable("mastery.coin.no_medals"),x+w/2,y+126,MasteryUi.MUTED);
-            super.render(g,mx,my,dt);
+            super.renderJournal(g,mx,my,dt);
             for(var child:children()) if(child instanceof MedalChoice medal && medal.isMouseOver(mx,my))
-                g.renderTooltip(font,medal.entry.displayName().withColor(MasteryUi.medalColor(medal.entry)),mx,my);
+                journalTooltip(g,List.of(medal.entry.displayName().withColor(MasteryUi.medalColor(medal.entry))),mx,my);
             return;
         }
         EntryView coin=network && state!=null && state.medal()!=null && state.phase()!=CoinState.Phase.LOBBY?state.medal():selected();
@@ -192,10 +193,10 @@ public final class CoinGameScreen extends Screen {
         CoinFlight flight=network?networkFlight:session.flight;
         g.fill(x+8,y+58,x+rightX-12,y+h-32,0xFF302D29);
         if(flight.takeImpact()) sound(false);
-        g.enableScissor(x+8,y+58,x+rightX-12,y+h-32);
+        journalScissor(g,x+8,y+58,x+rightX-12,y+h-32);
         if(coin!=null) TrophyCoin.draw(g,visuals,coin,owner,x+coinX,y+159,68,flight);
         else g.drawCenteredString(font,Component.translatable("mastery.coin.no_medals_short"),x+coinX,y+123,0xFFB5AB96);
-        g.disableScissor();
+        endJournalScissor(g);
         if(flight.thrown()) g.drawCenteredString(font,flight.active()?Component.translatable(flight.settling()?"mastery.coin.settling":"mastery.coin.flying"):
                 Component.translatable("mastery.coin.result",Component.translatable(flight.heads()?"mastery.coin.heads":"mastery.coin.tails")),x+coinX,y+66,0xFFF0E3C5);
         if(coin!=null) g.drawCenteredString(font,font.plainSubstrByWidth(coin.displayName().getString(),rightX-28),x+coinX,y+h-42,MasteryUi.medalColor(coin));
@@ -204,10 +205,10 @@ public final class CoinGameScreen extends Screen {
             g.drawWordWrap(font,Component.translatable("mastery.coin.solo_help"),tx,y+64,tw,MasteryUi.INK);
             if(session.played && !session.flight.active()) {
                 var result=Component.translatable(session.won?"mastery.coin.win":"mastery.coin.loss");
-                g.drawString(font,result,tx+(tw-font.width(result))/2,y+165,session.won?0xFF597A45:MasteryUi.ACCENT,false);
+                g.drawString(font,result,tx+(tw-font.width(result))/2,y+146,session.won?0xFF597A45:MasteryUi.ACCENT,false);
             }
-            g.drawString(font,Component.translatable("mastery.coin.score",session.wins,session.losses),tx,y+186,MasteryUi.INK,false);
-            g.drawString(font,Component.translatable("mastery.coin.streak",session.streak),tx,y+198,MasteryUi.MUTED,false);
+            MasteryUi.text(g,Component.translatable("mastery.coin.score",session.wins,session.losses),tx,y+h-67,tw,MasteryUi.INK);
+            MasteryUi.text(g,Component.translatable("mastery.coin.streak",session.streak),tx,y+h-54,tw,MasteryUi.MUTED);
         } else if(state==null) g.drawWordWrap(font,Component.translatable("mastery.coin.loading"),tx,y+73,tw,MasteryUi.MUTED);
         else {
             if(state.phase()==CoinState.Phase.LOBBY && (ranking?state.leaders():state.players()).isEmpty())
@@ -223,10 +224,10 @@ public final class CoinGameScreen extends Screen {
                 };
                 MasteryUi.paragraph(g,Component.translatable(key),tx,y+110,tw,2,MasteryUi.ACCENT);
             }
-            g.drawString(font,Component.translatable("mastery.coin.world_score",state.wins(),state.losses()),tx,y+190,MasteryUi.INK,false);
+            if(state.phase()!=CoinState.Phase.INVITED) MasteryUi.text(g,Component.translatable("mastery.coin.world_score",state.wins(),state.losses()),tx,y+h-53,tw,MasteryUi.INK);
         }
-        if(network && state!=null && !state.notice().isEmpty()) MasteryUi.text(g,Component.translatable(state.notice()),x+12,y+h-16,w-54,MasteryUi.MUTED);
-        super.render(g,mx,my,dt);
+        if(network && state!=null && !state.notice().isEmpty()) MasteryUi.text(g,Component.translatable(state.notice()),x+38,y+h-21,rightX-48,MasteryUi.MUTED);
+        super.renderJournal(g,mx,my,dt);
     }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics g,int mx,int my,float dt) {}

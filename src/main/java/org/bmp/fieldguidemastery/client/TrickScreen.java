@@ -12,7 +12,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.*;
 
 /** A short game within inspection; the medal is a skin, and the normalized playfield is always identical. */
-public final class TrickScreen extends Screen {
+public final class TrickScreen extends JournalScreen {
     private final Screen parent;
     private final EntryView medal;
     private final UUID screen;
@@ -48,8 +48,9 @@ public final class TrickScreen extends Screen {
         }
     }
     @Override protected void init() {
-        w=Math.min(480,width-12); h=Math.min(280,height-12); x=(width-w)/2; y=(height-h)/2;
-        boardW=Math.round((w-34)*.57f); detailX=x+boardW+23; detailW=x+w-10-detailX;
+        prepareJournal();
+        w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2;
+        boardW=Math.round((w-34)*.52f); detailX=x+boardW+23; detailW=x+w-10-detailX;
         lastFrame=System.nanoTime(); down=click=toss=false; tabs.clear();
         guide=addRenderableWidget(new InkButton(x+w-154,y+5,48,18,tr("guide.short"),()->minecraft.setScreen(new TrickGuideScreen(this,this,mode,medal))));
         guide.setTooltip(Tooltip.create(tr("guide.open")));
@@ -120,7 +121,7 @@ public final class TrickScreen extends Screen {
         player.setMessage(state==null||state.players().isEmpty()?tr("no_friends"):
                 Component.literal(MasteryUi.fit(font,state.players().get(friend%state.players().size()).name(),detailW-12)));
     }
-    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+    @Override protected void renderJournal(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
         long now=System.nanoTime(); double elapsed=Math.max(0,(now-lastFrame)/1e9); lastFrame=now;
         pollRequestTimeout();
@@ -164,16 +165,16 @@ public final class TrickScreen extends Screen {
         }
         if(!challenge().equals(CoinAction.NONE) && state.phase()!=TrickState.Phase.RESULT) {
             MasteryUi.text(g,tr("goal",TrickRun.format(mode,state.targetScore())),detailX,y+153,detailW,MasteryUi.ACCENT);
-            MasteryUi.text(g,Component.literal(state.challenger()),detailX,y+168,detailW,MasteryUi.MUTED);
+            MasteryUi.text(g,Component.literal(state.challenger()),detailX,y+166,detailW,MasteryUi.MUTED);
         } else if(state!=null && state.phase()!=TrickState.Phase.RESULT) {
             int level=state.unlocked();
-            MasteryUi.paragraph(g,level==3?tr("all_unlocked"):tr("next_style",TrickRun.format(mode,TrickRun.thresholds(mode)[level])),detailX,y+157,detailW,3,MasteryUi.MUTED);
+            MasteryUi.paragraph(g,level==3?tr("all_unlocked"):tr("next_style",TrickRun.format(mode,TrickRun.thresholds(mode)[level])),detailX,y+153,detailW,2,MasteryUi.MUTED);
         }
-        super.render(g,mx,my,dt);
+        super.renderJournal(g,mx,my,dt);
         if(state!=null && mx>=detailX && mx<detailX+detailW && my>=y+120 && my<y+132) {
             var record=state.bests().get(mode.ordinal());
-            g.renderTooltip(font,mode==TrickRun.Mode.BALANCE ? tr("precision_record",record.score()==0?0:Math.round(record.perfects()*100f/record.score()))
-                    : tr("record_detail",record.combo(),record.perfects()),mx,my);
+            journalTooltip(g,List.of(mode==TrickRun.Mode.BALANCE ? tr("precision_record",record.score()==0?0:Math.round(record.perfects()*100f/record.score()))
+                    : tr("record_detail",record.combo(),record.perfects())),mx,my);
         }
     }
     private double boardHalfHeight() { return Math.max(20,(h-111)/2.0); }
@@ -183,7 +184,7 @@ public final class TrickScreen extends Screen {
     private void drawBoard(GuiGraphics g,int mx,int my) {
         int bx=x+10,by=y+60,bh=h-101; double cx=bx+boardW/2.0,cy=boardCenterY();
         g.fill(bx,by,bx+boardW,by+bh,0xFF302D29);
-        g.enableScissor(bx+1,by+1,bx+boardW-1,by+bh-1);
+        journalScissor(g,bx+1,by+1,bx+boardW-1,by+bh-1);
         float size=Math.min(94,boardW*.36f),yaw=-18,pitch=-8,roll=0;
         double px=cx,py=cy;
         if(mode==TrickRun.Mode.CATCH) {
@@ -217,7 +218,7 @@ public final class TrickScreen extends Screen {
         if(running() && (mode==TrickRun.Mode.SPIN || run.airborne())) effects.trail((float)px+size*.4f*(float)StrictMath.cos(Math.toRadians(yaw)),(float)py,effectColor());
         TrophyMedal.draw(g,visuals,medal,(float)px,(float)py,size,yaw,pitch,0,0,false,1,TrophyMedal.localOwnerName(),1,roll,.55f);
         effects.render(g);
-        g.disableScissor();
+        endJournalScissor(g);
         if(state!=null && state.phase()==TrickState.Phase.RESULT && !challenge().equals(CoinAction.NONE))
             MasteryUi.text(g,tr("goal",TrickRun.format(mode,state.targetScore())),bx+8,by+8,boardW-16,0xFFF0E3C5);
         Component message=Component.empty();
@@ -239,13 +240,13 @@ public final class TrickScreen extends Screen {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(run.event()==TrickRun.Event.MISS?SoundEvents.CHAIN_HIT:SoundEvents.AMETHYST_BLOCK_CHIME,perfect?1.5f:1f,.2f));
         if(run.event()!=TrickRun.Event.MISS) effects.ring(x+10+boardW/2f,(float)boardCenterY(),effectColor(),25,perfect);
     }
-    @Override public boolean mouseClicked(double mx,double my,int button) {
+    @Override protected boolean clickJournal(double mx,double my,int button) {
         if(button==0 && running() && mx>=x+10 && mx<x+10+boardW && my>=y+60 && my<y+h-41) { down=click=true; return true; }
-        return super.mouseClicked(mx,my,button);
+        return super.clickJournal(mx,my,button);
     }
-    @Override public boolean mouseReleased(double mx,double my,int button) {
+    @Override protected boolean releaseJournal(double mx,double my,int button) {
         if(button==0) down=false;
-        return super.mouseReleased(mx,my,button);
+        return super.releaseJournal(mx,my,button);
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
         if(key==GLFW.GLFW_KEY_SPACE && running() && mode==TrickRun.Mode.CATCH) { toss=true; return true; }

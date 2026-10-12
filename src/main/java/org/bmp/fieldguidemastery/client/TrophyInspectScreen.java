@@ -11,7 +11,7 @@ import org.bmp.fieldguidemastery.network.EntryView;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-public final class TrophyInspectScreen extends Screen {
+public final class TrophyInspectScreen extends JournalScreen {
     private final EntryView entry;
     private final boolean locked;
     private final Screen parent;
@@ -40,7 +40,8 @@ public final class TrophyInspectScreen extends Screen {
         this.ownerName = ownerName;
     }
     @Override protected void init() {
-        w = Math.min(420, width - 12); h = Math.min(260, height - 12); x = (width-w)/2; y = (height-h)/2;
+        prepareJournal();
+        w = JOURNAL_WIDTH; h = JOURNAL_HEIGHT; x = (width-w)/2; y = (height-h)/2;
         displayW = Math.min(180, w / 2 - 6); detailX = displayW + 14; detailW = w - detailX - 12; centerX = (displayW + 8) / 2;
         turning = false; lastFrame = System.nanoTime();
         clearWidgets();
@@ -50,24 +51,24 @@ public final class TrophyInspectScreen extends Screen {
         card.selected=!actions;
         var toys=addRenderableWidget(new InkButton(x+detailX+(detailW+4)/2,y+33,(detailW-4)/2,20,Component.translatable("mastery.inspect.actions"),()->{ actions=true; rebuildWidgets(); }));
         toys.selected=actions;
-        if (actions) addRenderableWidget(new InkButton(x+detailX,y+h-43,detailW,22,Component.translatable("mastery.coin.play_short"),()-> {
+        if (actions) addRenderableWidget(new InkButton(x+detailX,y+h-26,detailW,18,Component.translatable("mastery.coin.play_short"),()-> {
             if(coinSession.medal.isEmpty() && !locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id())) coinSession.medal=entry.id();
             minecraft.setScreen(new CoinGameScreen(this,coinSession,false));
         }));
         var help=addRenderableWidget(new InkButton(x+12,y+h-27,22,18,Component.literal("?"),()->{}));
         help.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.controls").append("\n").append(Component.translatable("mastery.inspect.touch"))));
         if(!actions) return;
-        var tricks=addRenderableWidget(new InkButton(x+detailX,y+143,detailW,20,Component.translatable("mastery.tricks.title"),()->minecraft.setScreen(new TrickScreen(this,entry))));
+        var tricks=addRenderableWidget(new InkButton(x+detailX,y+h-51,detailW,20,Component.translatable("mastery.tricks.title"),()->minecraft.setScreen(new TrickScreen(this,entry))));
         tricks.active=!locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id());
         tricks.setTooltip(Tooltip.create(Component.translatable("mastery.tricks.intro")));
         addRenderableWidget(new InkButton(x+detailX, y+122, detailW, 17, Component.translatable("mastery.inspect.reset"), () -> {
             motion.reset(); zoom=1; effects.clear(); catchAge=1; lastCatch=MedalMotion.Catch.NONE; lastTap=0;
         }));
-        var flip=addRenderableWidget(new InkButton(x+detailX,y+63,detailW,17,Component.translatable("mastery.inspect.flip"),this::flip) {
+        var flip=addRenderableWidget(new InkButton(x+detailX,y+63,detailW,22,Component.translatable("mastery.inspect.flip"),this::flip) {
             @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {}
         });
         flip.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.flip_hint")));
-        var toss=addRenderableWidget(new InkButton(x+detailX,y+104,detailW,17,Component.translatable("mastery.inspect.toss"),() -> {
+        var toss=addRenderableWidget(new InkButton(x+detailX,y+91,detailW,22,Component.translatable("mastery.inspect.toss"),() -> {
             turning=false; lastTap=0; catchAge=1; motion.toss(); metalSound(1.1f);
         }) { @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {} });
         toss.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.toss_hint")));
@@ -94,7 +95,7 @@ public final class TrophyInspectScreen extends Screen {
         activeVoice=SimpleSoundInstance.forUI(visuals.sound(entry),.95f+ minecraft.level.random.nextFloat()*.1f,.4f);
         minecraft.getSoundManager().play(activeVoice);
     }
-    @Override public boolean mouseClicked(double mx, double my, int button) {
+    @Override protected boolean clickJournal(double mx, double my, int button) {
         if (button == 0 && canvas(mx, my)) {
             pressedHead=head(mx,my); pressedMedal=medal(mx,my); pressX=mx; pressY=my;
             if(pressedMedal && motion.airborne()) {
@@ -109,9 +110,9 @@ public final class TrophyInspectScreen extends Screen {
             }
             turning=true; dragged=false; lastDrag=System.nanoTime(); motion.grab(); return true;
         }
-        return super.mouseClicked(mx, my, button);
+        return super.clickJournal(mx, my, button);
     }
-    @Override public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+    @Override protected boolean dragJournal(double mx, double my, int button, double dx, double dy) {
         if (button == 0 && turning) {
             dragged |= Math.hypot(mx-pressX,my-pressY)>4;
             if(dragged) {
@@ -120,9 +121,9 @@ public final class TrophyInspectScreen extends Screen {
             }
             return true;
         }
-        return super.mouseDragged(mx, my, button, dx, dy);
+        return super.dragJournal(mx, my, button, dx, dy);
     }
-    @Override public boolean mouseReleased(double mx, double my, int button) {
+    @Override protected boolean releaseJournal(double mx, double my, int button) {
         if (button == 0 && turning) {
             turning=false;
             motion.release(dragged && System.nanoTime()-lastDrag<120_000_000L);
@@ -141,13 +142,13 @@ public final class TrophyInspectScreen extends Screen {
             }
             return true;
         }
-        return super.mouseReleased(mx, my, button);
+        return super.releaseJournal(mx, my, button);
     }
-    @Override public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
+    @Override protected boolean scrollJournal(double mx, double my, double horizontal, double vertical) {
         if (canvas(mx, my)) { zoom = Math.clamp(zoom + (float)vertical * .08f, .75f, 1.18f); return true; }
-        return super.mouseScrolled(mx, my, horizontal, vertical);
+        return super.scrollJournal(mx, my, horizontal, vertical);
     }
-    @Override public void render(GuiGraphics g, int mx, int my, float dt) {
+    @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
         super.renderBackground(g, mx, my, dt);
         long now = System.nanoTime(); float seconds=Math.clamp((now-lastFrame)/1_000_000_000f,0,.05f); lastFrame=now;
         boolean watching=!locked && canvas(mx,my) && !turning && !motion.airborne() && Math.cos(Math.toRadians(motion.yaw()))>.25;
@@ -176,12 +177,12 @@ public final class TrophyInspectScreen extends Screen {
         String name = font.plainSubstrByWidth(entry.displayName().getString(), w-106);
         g.drawString(font,name,x+64,y+11,MasteryUi.INK,false);
         // Keep the model inside its display case even at maximum zoom and oblique angles.
-        g.enableScissor(x+8,y+31,x+displayW-1,y+h-36);
+        journalScissor(g,x+8,y+31,x+displayW-1,y+h-36);
         TrophyMedal.draw(g,visuals,entry,x+centerX,medalY(),medalSize(),motion.yaw(),motion.pitch(),
                 locked ? 0 : motion.headX(),locked ? 0 : motion.headY(),locked,1,ownerName,locked?1:motion.headScale(),motion.roll(),
                 locked?.15f:.3f+motion.glow()*.7f);
         effects.render(g);
-        g.disableScissor();
+        endJournalScissor(g);
         if(catchAge<.85f || canvas(mx,my)) {
             String hint=catchAge<.85f ? (lastCatch==MedalMotion.Catch.PERFECT ? "mastery.inspect.catch.perfect" : "mastery.inspect.catch.done")
                     : motion.airborne() ? "mastery.inspect.catch" : head(mx,my) ? "mastery.inspect.touch" : medal(mx,my) ? "mastery.inspect.rim" : "mastery.inspect.drag";
@@ -196,13 +197,13 @@ public final class TrophyInspectScreen extends Screen {
             MasteryUi.paragraph(g, MasteryUi.next(entry), tx, y+164, tw, 2, MasteryUi.MUTED);
         } else if (locked && MasteryClient.rules() != null) {
             g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.level.require.plant" : "mastery.level.require.mob",
-                    MasteryClient.rules().required(entry.tier())),tx,y+102,tw,MasteryUi.INK);
+                    entry.boss() ? org.bmp.fieldguidemastery.progress.BossRules.required(entry.tier()) : MasteryClient.rules().required(entry.tier())),tx,y+102,tw,MasteryUi.INK);
         } else g.drawWordWrap(font,Component.translatable(entry.plant() ? "mastery.inspect.count.plant" : "mastery.inspect.count.mob",entry.actions()),tx,y+102,tw,MasteryUi.INK);
         if (!entry.plant()) {
             MasteryUi.paragraph(g,Component.translatable("mastery.bonuses",MasteryUi.percent(entry.attackBonus()),MasteryUi.percent(entry.defenceBonus())),tx,y+138,tw,2,MasteryUi.ACCENT);
         }
         }
-        super.render(g,mx,my,dt);
+        super.renderJournal(g,mx,my,dt);
     }
     @Override public boolean isPauseScreen() { return false; }
     private void chime(float pitch) { minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME,pitch,.23f)); }

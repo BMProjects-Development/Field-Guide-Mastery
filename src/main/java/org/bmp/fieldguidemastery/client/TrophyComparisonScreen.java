@@ -6,7 +6,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.bmp.fieldguidemastery.network.*;
 
-public final class TrophyComparisonScreen extends Screen {
+public final class TrophyComparisonScreen extends JournalScreen {
     private final TrophyComparePacket comparison;
     private final Screen parent;
     private final TrophyVisuals visuals = new TrophyVisuals();
@@ -21,11 +21,12 @@ public final class TrophyComparisonScreen extends Screen {
         this.comparison = packet; this.parent = parent;
     }
     @Override protected void init() {
-        w = Math.min(400, width - 12); h = Math.min(240, height - 12);
+        prepareJournal();
+        w = JOURNAL_WIDTH; h = JOURNAL_HEIGHT;
         x = (width - w) / 2; y = (height - h) / 2;
         addRenderableWidget(new InkButton(x + w - 23, y + 5, 16, 16, Component.literal("×"), this::onClose));
     }
-    @Override public void render(GuiGraphics g, int mx, int my, float dt) {
+    @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
         super.renderBackground(g, mx, my, dt);
         MasteryUi.panel(g, x, y, w, h);
         MasteryUi.text(g, title, x + 12, y + 10, w - 48, MasteryUi.INK);
@@ -39,7 +40,7 @@ public final class TrophyComparisonScreen extends Screen {
         Component verdict = Component.translatable(result == 0 ? "mastery.compare.tie" : result > 0 ? "mastery.compare.ahead" : "mastery.compare.behind");
         String resultText = MasteryUi.fit(font, verdict.getString(), w - 24);
         g.drawString(font, resultText, x + (w - font.width(resultText)) / 2, y + h - 21, MasteryUi.ACCENT, false);
-        super.render(g, mx, my, dt);
+        super.renderJournal(g, mx, my, dt);
     }
     private void column(GuiGraphics g, EntryView v, Component name, int left, int cw) {
         g.drawString(font, font.plainSubstrByWidth(name.getString(), cw), left, y + 51, MasteryUi.INK, false);

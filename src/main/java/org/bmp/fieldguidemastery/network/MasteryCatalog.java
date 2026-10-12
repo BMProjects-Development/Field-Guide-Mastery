@@ -34,10 +34,10 @@ public record MasteryCatalog(boolean reset, boolean complete, TrophyRules rules,
         List<TrophyDefinition> entries = new ArrayList<>();
         for (int i = 0, count = size(b, 64); i < count; i++) {
             String id = b.readUtf(256), target = b.readUtf(256), name = b.readUtf(256);
-            boolean plant = b.readBoolean();
+            boolean plant = b.readBoolean(), boss = b.readBoolean();
             List<String> membership = new ArrayList<>();
             for (int j = 0, countCats = size(b, 4096); j < countCats; j++) membership.add(b.readUtf(256));
-            entries.add(new TrophyDefinition(id, target, name, plant, membership));
+            entries.add(new TrophyDefinition(id, target, name, plant, membership, boss));
         }
         return new MasteryCatalog(reset, complete, rules, categories, entries);
     }
@@ -49,7 +49,7 @@ public record MasteryCatalog(boolean reset, boolean complete, TrophyRules rules,
         for (var c : categories) { b.writeUtf(c.id(), 256); b.writeUtf(c.nameKey(), 256); b.writeVarInt(c.order()); b.writeUtf(c.icon(), 256); }
         b.writeVarInt(entries.size());
         for (var e : entries) {
-            b.writeUtf(e.id(), 256); b.writeUtf(e.target(), 256); b.writeUtf(e.nameKey(), 256); b.writeBoolean(e.plant());
+            b.writeUtf(e.id(), 256); b.writeUtf(e.target(), 256); b.writeUtf(e.nameKey(), 256); b.writeBoolean(e.plant()); b.writeBoolean(e.boss());
             b.writeVarInt(e.categories().size()); e.categories().forEach(c -> b.writeUtf(c, 256));
         }
     }

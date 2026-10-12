@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 import org.bmp.fieldguidemastery.network.TrickState;
 
 /** Inspection pages share their owner's state even while a style acknowledgement arrives. */
-abstract class TrickCompanionScreen extends Screen {
+abstract class TrickCompanionScreen extends JournalScreen {
     protected final Screen back;
     protected final TrickScreen owner;
     protected TrickCompanionScreen(Component title,Screen back,TrickScreen owner) { super(title); this.back=back; this.owner=owner; }

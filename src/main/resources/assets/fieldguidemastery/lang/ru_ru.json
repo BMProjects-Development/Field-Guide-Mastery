@@ -335,5 +335,13 @@
   "mastery.medal.locked": "Цель коллекции",
   "mastery.medal.category_hint": "Выбери категорию справа, чтобы увидеть её медали",
   "mastery.medal.automatic": "Награды выдаются автоматически. Цели зависят от сборки.",
-  "mastery.medal.design_hint": "Значок — категория; число и оправа — рубеж сбора."
+  "mastery.medal.design_hint": "Значок — категория; число и оправа — рубеж сбора.",
+  "mastery.boss.researched": "Босс %s исследован. Первый трофей — за 3 победы.",
+  "mastery.boss.rules": "1 победа — исследование. 3 — трофей I, 5 — II. Следующие цели — во вкладке «Уровни».",
+  "mastery.boss.studied": "Исследован",
+  "mastery.boss.unknown": "Не исследован",
+  "mastery.boss.first": "Победи босса, чтобы исследовать его.",
+  "mastery.boss.progress": "Победы: %s / %s до следующего трофея",
+  "mastery.boss.maximum": "Все трофеи получены. Побед: %s",
+  "mastery.boss.require": "Победи этого босса %s раз."
 }

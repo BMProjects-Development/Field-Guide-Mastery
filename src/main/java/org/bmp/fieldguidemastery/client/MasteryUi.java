@@ -19,14 +19,16 @@ import java.util.*;
 
 public final class MasteryUi {
     public static final int INK = 0xFF493B2D, MUTED = 0xFF776A56, ACCENT = 0xFF65764C;
-    public static final int PAPER = 0xFFF1E8D2, EDGE = 0xFFAB9875, SURFACE = 0xFFE7DDC5;
+    public static final int PAPER = 0xFFFFF8E8, EDGE = 0xFFAB9875, SURFACE = 0xFFF1E8D2;
     public static final int TRACK = 0xFFD6CBAF, HOVER = 0x2465764C;
     public static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x55000000);
-        g.fill(x, y, x + w, y + h, EDGE);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, PAPER);
-        g.fill(x + 1, y + 1, x + w - 1, y + 26, SURFACE);
+        g.blit(net.minecraft.resources.ResourceLocation.parse("fieldguide:textures/gui/book.png"), x - 7, y - 8, w + 14, h + 16, 4, 14, 292, 178, 300, 200);
+        g.fill(x + 3, y + 3, x + w - 3, y + h - 3, PAPER);
+        g.fill(x + 3, y + 3, x + w - 3, y + 26, SURFACE);
         g.fill(x + 10, y + 26, x + w - 10, y + 27, TRACK);
+        g.fill(x + 3, y + h - 34, x + w - 3, y + h - 3, SURFACE);
+        g.fill(x + 10, y + h - 34, x + w - 10, y + h - 33, TRACK);
     }
     public static String fit(Font font, String text, int width) {
         if (font.width(text) <= width) return text;
@@ -62,6 +64,7 @@ public final class MasteryUi {
     public static boolean studying(EntryView v) { return v != null && v.id().equals(MasteryClient.activeResearch()); }
     public static Component stage(EntryView v) {
         if (v != null && v.milestone() != null) return Component.translatable(v.tier() > 0 ? "mastery.medal.earned" : "mastery.medal.locked");
+        if (v != null && v.boss() && v.tier() == 0) return Component.translatable(v.researchedAt() > 0 ? "mastery.boss.studied" : "mastery.boss.unknown");
         if (v == null || !v.discovered()) return Component.translatable("mastery.stage.scan");
         if (v.tier() > 0) return Component.translatable("mastery.tier", MasteryScreen.roman(v.tier()));
         if (studying(v)) return Component.translatable("mastery.stage.studying");
@@ -69,6 +72,7 @@ public final class MasteryUi {
     }
     public static Component next(EntryView v) {
         if (v.milestone() != null) return Component.translatable("mastery.medal.progress", Math.min(v.actions(), v.required()), v.required());
+        if (v.boss()) return Component.translatable(v.nextThreshold() == 0 ? "mastery.boss.maximum" : v.researchedAt() == 0 ? "mastery.boss.first" : "mastery.boss.progress", v.actions(), v.nextThreshold());
         if (v.tier() == 0 && !MasteryClient.researchMode()) return Component.translatable("mastery.level.classic");
         if (v.tier() == 0) return Component.translatable(v.plant() ? "mastery.practice.plant" : "mastery.practice.mob",
                 v.actions(), v.required());
@@ -95,6 +99,7 @@ public final class MasteryUi {
             return lines;
         }
         lines.add(next(v));
+        if (v.boss()) lines.add(Component.translatable("mastery.boss.rules").withStyle(ChatFormatting.GRAY));
         if (MasteryClient.rules() != null) lines.add(Component.translatable("mastery.levels.progress", v.tier(), MasteryClient.rules().levels()).withStyle(ChatFormatting.GRAY));
         if (!v.plant() && v.tier() > 0) {
             lines.add(Component.translatable("mastery.attack", percent(v.attackBonus())).withStyle(ChatFormatting.GREEN));
@@ -117,6 +122,7 @@ public final class MasteryUi {
     public static FormattedText guideHint(Object entry, FormattedText original) {
         if (!supports(entry)) return original;
         EntryView v = MasteryClient.entry(entry);
+        if (v != null && v.boss()) return original;
         if (v != null && v.tier() > 0) return original;
         Component body = v == null ? Component.translatable("mastery.hint.scan")
                 : studying(v) ? Component.translatable("mastery.hint.studying", Math.round(MasteryClient.researchProgress() * 100))

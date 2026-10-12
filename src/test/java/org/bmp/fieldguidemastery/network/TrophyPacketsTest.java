@@ -10,6 +10,16 @@ import org.bmp.fieldguidemastery.progress.TrophyRules;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TrophyPacketsTest {
+    @Test void bossIdentityAndResearchedWithoutTrophySurviveEveryRelevantPacket() {
+        var boss = new EntryView("entity:minecraft/wither", "entity:minecraft/wither", "entity.minecraft.wither",
+                false, 1, 123, 0, 1, 3, 0, 0, true, true);
+        var def = new TrophyDefinition(boss.id(), boss.target(), boss.nameKey(), false, List.of("fieldguide:bosses"), true);
+        assertTrue(def.undiscovered(8).boss());
+        assertEquals(1, def.undiscovered(8).required());
+        roundTrip(MasteryCatalog.CODEC, new MasteryCatalog(true, true, new TrophyRules(8, List.of(20, 100), .05, .04), List.of(), List.of(def)));
+        roundTrip(MasterySnapshot.CODEC, new MasterySnapshot(UUID.randomUUID(), "Boss Hunter", true, true, boss.id(), "", 0, 0, List.of(boss)));
+        roundTrip(TrophyComparePacket.CODEC, new TrophyComparePacket(UUID.randomUUID(), "Boss Hunter", mob, boss));
+    }
     @Test void coinPacketsKeepMatchIdentitySidesAndWorldScores() {
         for(var phase:CoinState.Phase.values()) roundTrip(CoinState.CODEC,new CoinState(phase,false,UUID.randomUUID(),UUID.randomUUID(),"Соперник",
                 phase==CoinState.Phase.LOBBY?null:plant,"Владелец",true,false,Long.MAX_VALUE,123,"mastery.coin.expired",phase==CoinState.Phase.FLIPPING?48:0,

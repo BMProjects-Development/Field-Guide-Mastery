@@ -32,7 +32,10 @@ public class InkButton extends AbstractButton {
     @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         boolean lit = isHoveredOrFocused();
         if (primary && active) g.fill(getX(), getY(), getX() + width, getY() + height, lit ? 0xFF53633E : MasteryUi.ACCENT);
-        else if (selected || lit && active) g.fill(getX(), getY(), getX() + width, getY() + height, MasteryUi.HOVER);
+        else {
+            g.fill(getX(), getY(), getX() + width, getY() + height, selected || lit && active ? MasteryUi.HOVER : MasteryUi.SURFACE);
+            g.renderOutline(getX(), getY(), width, height, active ? MasteryUi.EDGE : MasteryUi.TRACK);
+        }
         int color = !active ? MasteryUi.MUTED : primary ? MasteryUi.PAPER : lit || selected ? MasteryUi.ACCENT : MasteryUi.INK;
         var font = Minecraft.getInstance().font;
         String label = MasteryUi.fit(font, getMessage().getString(), width - 8);

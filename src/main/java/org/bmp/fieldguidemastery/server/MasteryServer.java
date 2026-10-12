@@ -105,10 +105,14 @@ public final class MasteryServer {
     public static EntryView earnedMedal(ServerPlayer player, ResourceLocation id) {
         if(id==null) return null;
         EntryProgress p=progress(player,id);
-        return p==null || !p.researched() ? null : view(player,id,p);
+        EntryView medal = p == null || !p.researched() ? null : view(player, id, p);
+        return medal == null || medal.tier() == 0 ? null : medal;
     }
     private static Map<String, List<Integer>> collectionCounts(ServerPlayer player) {
-        return CollectionMilestones.countByScope(collectionCatalog, data(player).entries, thresholds);
+        return CollectionMilestones.countByScope(collectionCatalog, data(player).entries, thresholds, id -> {
+            var def = GuideCatalog.find(ResourceLocation.parse(id));
+            return def != null && def.boss();
+        });
     }
     private static TrophyDefinition collectionDefinition(CollectionMilestones.Milestone goal) {
         var category = goal.category().isEmpty() ? null : ServerFieldGuideManager.getInstance().getCategories().get(ResourceLocation.parse(goal.category()));
@@ -146,18 +150,20 @@ public final class MasteryServer {
     }
     private static void importExisting(ServerPlayer player) {
         PlayerProgress data = data(player);
-        if (data.imported || !store.writable(player.getUUID())) return;
+        if (!store.writable(player.getUUID())) return;
         var guide = FieldGuideProgressManager.getInstance().getProgress(player);
-        for (var def : GuideCatalog.all()) if (guide.isUnlocked(def.id())) {
+        for (var def : GuideCatalog.all()) if ((!data.imported || def.boss()) && guide.isUnlocked(def.id())) {
             EntryProgress entry = data.entries.computeIfAbsent(def.id().toString(), k -> new EntryProgress());
-            entry.discovered = true; entry.researchedAt = Math.max(1, System.currentTimeMillis());
+            entry.discovered = true;
+            if (!entry.researched()) entry.researchedAt = Math.max(1, System.currentTimeMillis());
+            if (def.boss()) entry.actions = Math.max(1, entry.actions);
         }
         data.imported = true; store.changed(player.getUUID());
     }
     public static boolean blockUnlock(ServerPlayer player, ResourceLocation id) {
         if (store == null || MasteryConfig.MODE.get() != MasteryConfig.Mode.RESEARCH) return false;
         var def = GuideCatalog.find(id);
-        if (def == null) return false;
+        if (def == null || def.boss()) return false;
         if (player.getUUID().equals(permittedPlayer) && def.id().equals(permittedUnlock)) return false;
         var p = progress(player, def.id());
         return p == null || !p.researched();
@@ -165,7 +171,7 @@ public final class MasteryServer {
     public static void classicUnlock(ServerPlayer player, ResourceLocation id) {
         if (store == null || MasteryConfig.MODE.get() != MasteryConfig.Mode.CLASSIC) return;
         var def = GuideCatalog.find(id);
-        if (def == null || !store.writable(player.getUUID())) return;
+        if (def == null || def.boss() || !store.writable(player.getUUID())) return;
         EntryProgress entry = data(player).entries.computeIfAbsent(def.id().toString(), k -> new EntryProgress());
         if (entry.researched()) return;
         entry.discovered = true; entry.researchedAt = Math.max(1, System.currentTimeMillis());
@@ -177,7 +183,7 @@ public final class MasteryServer {
                                BlockPos position, int entityId) {
         if (store == null || MasteryConfig.MODE.get() != MasteryConfig.Mode.RESEARCH) return false;
         var def = GuideCatalog.find(id);
-        if (def == null) return false;
+        if (def == null || def.boss()) return false;
         if (!store.writable(player.getUUID())) return true;
         EntryProgress old = progress(player, def.id());
         if (old != null && old.researched()) return false; // preserve native variant unlocks
@@ -214,7 +220,30 @@ public final class MasteryServer {
         if (store == null || player.isCreative() || player.isSpectator() || !store.writable(player.getUUID())) return;
         ResourceLocation targetId = EntryResolver.getEntryId(target);
         for (ResourceLocation id : GuideCatalog.forTarget(targetId)) {
+            var def = GuideCatalog.find(id);
             EntryProgress entry = progress(player, id);
+            if (def.boss()) {
+                entry = data(player).entries.computeIfAbsent(id.toString(), k -> new EntryProgress());
+                int oldTier = BossRules.tier(entry, thresholds.length + 1);
+                entry.discovered = true;
+                entry.recordAction();
+                boolean firstResearch = !entry.researched();
+                var guide = FieldGuideProgressManager.getInstance().getProgress(player);
+                if (firstResearch && guide != null) {
+                    if (!guide.isUnlocked(id) && guide.canUnlock(id)) guide.unlock(player, id, null, true);
+                    if (guide.isUnlocked(id)) entry.researchedAt = Math.max(1, System.currentTimeMillis());
+                }
+                changed(player, id);
+                if (firstResearch && entry.researched()) notify(player, id, Component.translatable("mastery.boss.researched",
+                        Component.translatable(def.nameKey())), 0, false);
+                int newTier = BossRules.tier(entry, thresholds.length + 1);
+                if (newTier > oldTier) {
+                    celebrate(player, id, entry, oldTier == 0);
+                    notify(player, id, Component.translatable("mastery.level_up", Component.translatable(def.nameKey()),
+                            TrophyTier.label(newTier)), newTier, false);
+                }
+                continue;
+            }
             if (entry == null || !entry.discovered) continue;
             int oldTier = entry.tier(thresholds);
             boolean wasReady = entry.ready(MasteryConfig.PRACTICE.get());
@@ -243,7 +272,7 @@ public final class MasteryServer {
         double maximum = 0;
         for (ResourceLocation id : GuideCatalog.forTarget(EntryResolver.getEntryId(target.getType()))) {
             EntryProgress entry = progress(player, id);
-            if (entry != null) maximum = Math.max(maximum, EntryProgress.bonus(entry.tier(thresholds),
+            if (entry != null) maximum = Math.max(maximum, EntryProgress.bonus(tier(GuideCatalog.find(id), entry),
                     thresholds.length + 1, defence ? MasteryConfig.DEFENCE_CAP.get() : MasteryConfig.DAMAGE_CAP.get()));
         }
         return maximum;
@@ -270,7 +299,7 @@ public final class MasteryServer {
     public static void begin(ServerPlayer player, ResourceLocation id) {
         if (store == null || MasteryConfig.MODE.get() != MasteryConfig.Mode.RESEARCH) return;
         var def = GuideCatalog.find(id);
-        if (def == null || !player.isAlive() || RESEARCH.containsKey(player.getUUID())
+        if (def == null || def.boss() || !player.isAlive() || RESEARCH.containsKey(player.getUUID())
                 || !store.writable(player.getUUID())) return;
         EntryProgress entry = progress(player, def.id());
         PlayerFieldGuideProgress guide = FieldGuideProgressManager.getInstance().getProgress(player);
@@ -325,6 +354,8 @@ public final class MasteryServer {
         ResourceLocation canonical = goal == null ? def.id() : id;
         EntryProgress entry = progress(player, canonical);
         if (entry == null || !entry.researched()) return;
+        EntryView trophy = view(player, canonical, entry);
+        if (trophy == null || trophy.tier() == 0) return;
         if (action == MasteryAction.Action.COMPARE && !data(player).publicProfile) {
             player.displayClientMessage(Component.translatable("mastery.social.compare_private"), false); return;
         }
@@ -332,7 +363,6 @@ public final class MasteryServer {
             player.displayClientMessage(Component.translatable("mastery.social.cooldown"), true); return;
         }
         SHARES.put(player.getUUID(), tick);
-        EntryView trophy = view(player, canonical, entry);
         int color = trophy.color();
         if (action == MasteryAction.Action.SHARE) {
             TrophyChatPacket packet = new TrophyChatPacket(UUID.randomUUID(), player.getUUID(),
@@ -380,7 +410,7 @@ public final class MasteryServer {
         if (def == null && goal == null) return;
         ResourceLocation canonical = goal == null ? def.id() : entryId;
         EntryProgress other = progress(player, canonical), own = progress(viewer, canonical);
-        if (other == null || !other.researched()) return;
+        if (other == null || !other.researched() || view(player, canonical, other).tier() == 0) return;
         if (viewer.connection.hasChannel(TrophyComparePacket.TYPE)) PacketDistributor.sendToPlayer(viewer,
                 new TrophyComparePacket(owner, player.getGameProfile().getName(), view(player, canonical, other),
                         own == null ? null : view(viewer, canonical, own)));
@@ -398,12 +428,16 @@ public final class MasteryServer {
         if (goal != null) return collectionView(player, goal, collectionCounts(player));
         var def = GuideCatalog.find(id);
         if (def == null) return null;
-        int tier = p.tier(thresholds);
-        long next = tier == 0 ? MasteryConfig.PRACTICE.get() : tier <= thresholds.length ? thresholds[tier - 1] : 0;
+        int tier = tier(def, p);
+        long next = def.boss() ? tier >= thresholds.length + 1 ? 0 : BossRules.required(tier + 1)
+                : tier == 0 ? MasteryConfig.PRACTICE.get() : tier <= thresholds.length ? thresholds[tier - 1] : 0;
         return new EntryView(id.toString(), def.target().toString(), def.nameKey(), def.plant(), p.actions,
-                p.researchedAt, tier, MasteryConfig.PRACTICE.get(), next,
+                p.researchedAt, tier, def.boss() ? 1 : MasteryConfig.PRACTICE.get(), next,
                 def.plant() ? 0 : EntryProgress.bonus(tier, thresholds.length + 1, MasteryConfig.DAMAGE_CAP.get()),
-                def.plant() ? 0 : EntryProgress.bonus(tier, thresholds.length + 1, MasteryConfig.DEFENCE_CAP.get()), p.discovered || p.researched());
+                def.plant() ? 0 : EntryProgress.bonus(tier, thresholds.length + 1, MasteryConfig.DEFENCE_CAP.get()), p.discovered || p.researched(), def.boss());
+    }
+    private static int tier(GuideCatalog.Definition def, EntryProgress p) {
+        return def != null && def.boss() ? BossRules.tier(p, thresholds.length + 1) : p.tier(thresholds);
     }
     private static void changed(ServerPlayer player, ResourceLocation id) {
         store.changed(player.getUUID()); syncOne(player, id); refreshCollection(player, true);
@@ -435,7 +469,7 @@ public final class MasteryServer {
     private static void sendCatalog(ServerPlayer receiver) {
         if (!receiver.connection.hasChannel(MasteryCatalog.TYPE)) return;
         List<TrophyDefinition> entries = new ArrayList<>(GuideCatalog.all().stream().sorted(Comparator.comparing(d -> d.id().toString()))
-                .map(d -> new TrophyDefinition(d.id().toString(), d.target().toString(), d.nameKey(), d.plant(), d.categories())).toList());
+                .map(d -> new TrophyDefinition(d.id().toString(), d.target().toString(), d.nameKey(), d.plant(), d.categories(), d.boss())).toList());
         for (var goal : collectionMedals) entries.add(collectionDefinition(goal));
         Set<String> used = new HashSet<>(); entries.forEach(d -> used.addAll(d.categories()));
         var categories = new ArrayList<>(ServerFieldGuideManager.getInstance().getCategories().values().stream()

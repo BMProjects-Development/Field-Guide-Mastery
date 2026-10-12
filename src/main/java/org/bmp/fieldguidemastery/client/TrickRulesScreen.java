@@ -15,7 +15,8 @@ public final class TrickRulesScreen extends TrickCompanionScreen {
     private final List<Line> lines=new ArrayList<>();
     public TrickRulesScreen(Screen back,TrickScreen owner,TrickRun.Mode mode) { super(tr("rules.title"),back,owner); this.mode=mode; }
     @Override protected void init() {
-        w=Math.min(480,width-12); h=Math.min(280,height-12); x=(width-w)/2; y=(height-h)/2;
+        prepareJournal();
+        w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2;
         for(var m:TrickRun.Mode.values()) {
             int tabW=(w-24)/3;
             var tab=addRenderableWidget(new InkButton(x+10+m.ordinal()*(tabW+2),y+33,tabW,19,tr("mode."+m.name().toLowerCase(Locale.ROOT)),()->{mode=m;scroll=0;rebuildWidgets();})); tab.selected=m==mode;
@@ -32,19 +33,19 @@ public final class TrickRulesScreen extends TrickCompanionScreen {
         maxScroll=Math.max(0,lines.size()*11-(h-102)); scroll=Math.clamp(scroll,0,maxScroll);
     }
     private void paragraph(Component text,int color) { for(var line:font.split(text,w-43)) lines.add(new Line(line,color)); lines.add(new Line(Component.empty().getVisualOrderText(),color)); }
-    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+    @Override protected void renderJournal(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt); MasteryUi.panel(g,x,y,w,h); MasteryUi.text(g,title,x+12,y+10,w-24,MasteryUi.INK);
         int top=y+62,bottom=y+h-40;
-        g.enableScissor(x+12,top,x+w-22,bottom);
+        journalScissor(g,x+12,top,x+w-22,bottom);
         for(int i=0;i<lines.size();i++) { int py=top+i*11-scroll; if(py>top-11&&py<bottom) g.drawString(font,lines.get(i).text(),x+15,py,lines.get(i).color(),false); }
-        g.disableScissor();
+        endJournalScissor(g);
         if(maxScroll>0) {
             int track=bottom-top,thumb=Math.max(15,track*track/(track+maxScroll)),ty=top+(track-thumb)*scroll/maxScroll;
             g.fill(x+w-16,top,x+w-13,bottom,MasteryUi.TRACK); g.fill(x+w-16,ty,x+w-13,ty+thumb,MasteryUi.ACCENT);
         }
-        MasteryUi.text(g,tr("rules.scroll"),x+74,y+h-21,w-190,MasteryUi.MUTED); super.render(g,mx,my,dt);
+        MasteryUi.text(g,tr("rules.scroll"),x+74,y+h-21,w-190,MasteryUi.MUTED); super.renderJournal(g,mx,my,dt);
     }
-    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) { scroll=Math.clamp(scroll-(int)(vertical*33),0,maxScroll); return true; }
+    @Override protected boolean scrollJournal(double mx,double my,double horizontal,double vertical) { scroll=Math.clamp(scroll-(int)(vertical*33),0,maxScroll); return true; }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
         int movement=switch(key) { case GLFW.GLFW_KEY_DOWN->22; case GLFW.GLFW_KEY_UP->-22; case GLFW.GLFW_KEY_PAGE_DOWN->h-113; case GLFW.GLFW_KEY_PAGE_UP->113-h; case GLFW.GLFW_KEY_HOME->-maxScroll; case GLFW.GLFW_KEY_END->maxScroll; default->0; };
         if(movement!=0) { scroll=Math.clamp(scroll+movement,0,maxScroll); return true; } return super.keyPressed(key,scan,modifiers);

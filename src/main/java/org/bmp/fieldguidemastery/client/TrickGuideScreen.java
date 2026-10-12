@@ -25,7 +25,8 @@ public final class TrickGuideScreen extends TrickCompanionScreen {
         super(tr("guide.title"),back,owner); this.mode=mode; this.medal=medal; lesson=new TrickLesson(mode);
     }
     @Override protected void init() {
-        w=Math.min(480,width-12); h=Math.min(280,height-12); x=(width-w)/2; y=(height-h)/2;
+        prepareJournal();
+        w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2;
         bw=Math.round((w-34)*.57f); dx=x+bw+23; dw=x+w-10-dx; timelineY=y+h-53; lastFrame=System.nanoTime();
         var rate=addRenderableWidget(new InkButton(x+w-44,y+5,34,18,Component.literal(speed==.5?"0.5×":"1×"),()->{ speed=speed==.5?1:.5; rebuildWidgets(); }));
         rate.setTooltip(net.minecraft.client.gui.components.Tooltip.create(tr("guide.speed")));
@@ -48,7 +49,7 @@ public final class TrickGuideScreen extends TrickCompanionScreen {
     private void toggle() { playing=!playing; play.setMessage(tr(playing?"guide.pause":"guide.play")); lastFrame=System.nanoTime(); }
     private void seek(int frame) { lesson.seek(frame); effects.clear(); accumulator=0; lastFrame=System.nanoTime(); }
     private void scrub(double mx) { seek((int)Math.round(Math.clamp((mx-x-12)/(w-24),0,1)*lesson.length())); }
-    @Override public void render(GuiGraphics g,int mx,int my,float dt) {
+    @Override protected void renderJournal(GuiGraphics g,int mx,int my,float dt) {
         super.renderBackground(g,mx,my,dt);
         long now=System.nanoTime(); double seconds=Math.clamp((now-lastFrame)/1e9,0,.25); lastFrame=now;
         if(playing&&!scrubbing) {
@@ -64,7 +65,7 @@ public final class TrickGuideScreen extends TrickCompanionScreen {
         int by=y+60,bh=h-131; float cx=x+10+bw/2f,cy=by+bh/2f,sx=bw/2f,sy=Math.max(18,(bh-18)/2f);
         g.fill(x+10,by,x+10+bw,by+bh,0xFF302D29);
         var run=lesson.run(); var input=lesson.input(); float px=cx,py=cy,size=Math.min(77,bw*.34f),yaw=-18,pitch=-8,roll=0;
-        g.enableScissor(x+11,by+1,x+9+bw,by+bh-1);
+        journalScissor(g,x+11,by+1,x+9+bw,by+bh-1);
         if(mode==TrickRun.Mode.BALANCE) {
             yaw=66; roll=(float)(run.tilt()*60);
             g.fill(x+22,(int)(cy+size*.46),x+bw-2,(int)(cy+size*.46)+2,0xFF827968);
@@ -84,7 +85,7 @@ public final class TrickGuideScreen extends TrickCompanionScreen {
         int pointerX=Math.round(cx+input.x()/1000f*sx),pointerY=Math.round(cy+input.y()/1000f*sy);
         if(input.down() || run.feedback()>0) ring(g,pointerX,pointerY,9,9,0xFFFFE49B);
         for(int i=0;i<7;i++) g.fill(pointerX,pointerY+i,pointerX+1+i/2,pointerY+i+1,0xFFFFFFFF);
-        g.pose().popPose(); g.disableScissor();
+        g.pose().popPose(); endJournalScissor(g);
         MasteryUi.paragraph(g,tr("guide.step."+lesson.stage()),dx,y+63,dw,2,MasteryUi.ACCENT);
         MasteryUi.paragraph(g,tr("guide.explain."+lesson.stage()),dx,y+89,dw,Math.max(2,(h-169)/11),MasteryUi.INK);
         Component control=tr(mode==TrickRun.Mode.CATCH&&lesson.frame()<=61?"guide.space":input.down()?"guide.mouse_down":"guide.mouse_up");
@@ -93,19 +94,19 @@ public final class TrickGuideScreen extends TrickCompanionScreen {
         g.fill(x+12,timelineY,x+w-12,timelineY+4,MasteryUi.TRACK);
         int marker=x+12+Math.round((w-24)*lesson.frame()/(float)lesson.length());
         g.fill(x+12,timelineY,marker,timelineY+4,MasteryUi.ACCENT); g.fill(marker-1,timelineY-2,marker+2,timelineY+6,MasteryUi.INK);
-        super.render(g,mx,my,dt);
+        super.renderJournal(g,mx,my,dt);
     }
     private static void ring(GuiGraphics g,float cx,float cy,float rx,float ry,int color) {
         for(int i=0;i<32;i++) { double a=i*Math.PI/16; int px=Math.round(cx+(float)Math.cos(a)*rx),py=Math.round(cy+(float)Math.sin(a)*ry); g.fill(px,py,px+2,py+2,color); }
     }
-    @Override public boolean mouseClicked(double mx,double my,int button) {
+    @Override protected boolean clickJournal(double mx,double my,int button) {
         if(button==0 && mx>=x+12&&mx<x+w-12&&my>=timelineY-4&&my<timelineY+10) { scrubbing=true; scrub(mx); return true; }
-        return super.mouseClicked(mx,my,button);
+        return super.clickJournal(mx,my,button);
     }
-    @Override public boolean mouseDragged(double mx,double my,int button,double deltaX,double deltaY) {
-        if(scrubbing&&button==0) { scrub(mx); return true; } return super.mouseDragged(mx,my,button,deltaX,deltaY);
+    @Override protected boolean dragJournal(double mx,double my,int button,double deltaX,double deltaY) {
+        if(scrubbing&&button==0) { scrub(mx); return true; } return super.dragJournal(mx,my,button,deltaX,deltaY);
     }
-    @Override public boolean mouseReleased(double mx,double my,int button) { if(button==0) scrubbing=false; return super.mouseReleased(mx,my,button); }
+    @Override protected boolean releaseJournal(double mx,double my,int button) { if(button==0) scrubbing=false; return super.releaseJournal(mx,my,button); }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
         if(key==GLFW.GLFW_KEY_SPACE) { toggle(); return true; }
         if(key==GLFW.GLFW_KEY_LEFT||key==GLFW.GLFW_KEY_RIGHT) { seek(lesson.frame()+(key==GLFW.GLFW_KEY_LEFT?-60:60)); return true; }
