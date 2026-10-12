@@ -15,7 +15,7 @@ public record TrickState(Phase phase, boolean open, UUID screen, UUID run, Trick
     public record Player(UUID id, String name) {}
     public TrickState {
         bests = List.copyOf(bests); players = List.copyOf(players);
-        if (bests.size()!=3 || players.size()>64 || cosmetic<0 || cosmetic>unlocked || unlocked>3 || learned<0 || learned>7 || targetScore<0)
+        if (bests.size()!=3 || players.size()>64 || !TrickCosmetics.unlocked(cosmetic,unlocked) || learned<0 || learned>7 || targetScore<0)
             throw new IllegalArgumentException("Invalid trick state");
     }
     private static void best(FriendlyByteBuf b, TrickRecords.Best v) { b.writeVarInt(v.score()); b.writeVarInt(v.combo()); b.writeVarInt(v.perfects()); }

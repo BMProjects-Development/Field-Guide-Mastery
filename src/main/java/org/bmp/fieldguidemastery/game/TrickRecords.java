@@ -31,11 +31,11 @@ public final class TrickRecords {
             if (loaded == null || loaded.version != 1 || loaded.players == null) throw new IllegalArgumentException("Invalid records");
             for (var e : loaded.players.entrySet()) {
                 Player p = e.getValue();
-                if (e.getKey() == null || p == null || p.best == null || p.cosmetic < 0 || p.cosmetic > 3 || p.learned < 0 || p.learned > 7)
+                if (e.getKey() == null || p == null || p.best == null || !TrickCosmetics.valid(p.cosmetic) || p.learned < 0 || p.learned > 7)
                     throw new IllegalArgumentException("Invalid player");
                 for (var b : p.best.entrySet()) if (b.getKey() == null || b.getValue() == null || b.getValue().score() < 0
                         || b.getValue().combo() < 0 || b.getValue().perfects() < 0) throw new IllegalArgumentException("Invalid best");
-                if (p.cosmetic > unlocked(p)) throw new IllegalArgumentException("Locked cosmetic");
+                if (!TrickCosmetics.unlocked(p.cosmetic, unlocked(p))) throw new IllegalArgumentException("Locked cosmetic");
             }
             data = loaded;
         } catch (Exception e) {
@@ -62,7 +62,7 @@ public final class TrickRecords {
         dirty = true; return run.score() > old.score() || (run.score()==old.score() && run.perfects()>old.perfects());
     }
     public void select(UUID id, int cosmetic) {
-        if (!writable || cosmetic < 0 || cosmetic > unlocked(id)) return;
+        if (!writable || !TrickCosmetics.unlocked(cosmetic, unlocked(id))) return;
         data.players.computeIfAbsent(id, ignored -> new Player()).cosmetic = cosmetic; dirty = true;
     }
     public boolean save() {

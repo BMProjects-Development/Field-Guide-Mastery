@@ -32,6 +32,19 @@ class TrickRecordsTest {
         while(!idle.finished()) idle.step(new TrickRun.Input(0,0,false,false));
         assertFalse(store.record(id,idle)); assertEquals(strong.score(),store.best(id,idle.mode()).score());
     }
+    @Test void newCosmeticsFollowMilestonesAndSurviveReloadWithoutChangingLegacyIds() throws Exception {
+        UUID id=UUID.randomUUID(); Path file=root.resolve("styles.json");
+        Files.writeString(file,"{\"version\":1,\"players\":{\""+id+"\":{\"best\":{\"CATCH\":{\"score\":100,\"combo\":1,\"perfects\":0}},\"cosmetic\":1}}}");
+        TrickRecords store=new TrickRecords(file);
+        assertTrue(store.writable()); assertEquals(1,store.cosmetic(id));
+        store.select(id,4); assertEquals(4,store.cosmetic(id));
+        for(int locked:new int[]{2,3,5,6,7,-1,8,Integer.MAX_VALUE}) { store.select(id,locked); assertEquals(4,store.cosmetic(id)); }
+        assertTrue(store.save());
+        TrickRecords reload=new TrickRecords(file); assertTrue(reload.writable()); assertEquals(4,reload.cosmetic(id));
+        reload.record(id,TrickRunTest.caughtRun(new byte[TrickRun.MAX_REPLAY],true));
+        reload.select(id,7); assertEquals(7,reload.cosmetic(id)); assertTrue(reload.save());
+        assertEquals(7,new TrickRecords(file).cosmetic(id));
+    }
     @Test void balancePrecisionBelongsToTheBestHoldRatherThanAnUnrelatedShortAttempt() {
         UUID id=UUID.randomUUID(); TrickRecords store=new TrickRecords(root.resolve("records.json"));
         TrickRun shortHold=balance(180,0),longHold=balance(TrickRun.LIMIT,.4);

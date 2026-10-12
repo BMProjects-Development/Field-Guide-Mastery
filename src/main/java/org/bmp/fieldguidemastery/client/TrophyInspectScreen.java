@@ -55,10 +55,10 @@ public final class TrophyInspectScreen extends JournalScreen {
             if(coinSession.medal.isEmpty() && !locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id())) coinSession.medal=entry.id();
             minecraft.setScreen(new CoinGameScreen(this,coinSession,false));
         }));
-        var help=addRenderableWidget(new InkButton(x+12,y+h-27,22,18,Component.literal("?"),()->{}));
+        var help=addRenderableWidget(new InkButton(x+12,y+h-26,22,18,Component.literal("?"),()->{}));
         help.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.controls").append("\n").append(Component.translatable("mastery.inspect.touch"))));
         if(!actions) return;
-        var tricks=addRenderableWidget(new InkButton(x+detailX,y+h-51,detailW,20,Component.translatable("mastery.tricks.title"),()->minecraft.setScreen(new TrickScreen(this,entry))));
+        var tricks=addRenderableWidget(new InkButton(x+detailX,y+176,detailW,18,Component.translatable("mastery.tricks.title"),()->minecraft.setScreen(new TrickScreen(this,entry))));
         tricks.active=!locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id());
         tricks.setTooltip(Tooltip.create(Component.translatable("mastery.tricks.intro")));
         addRenderableWidget(new InkButton(x+detailX, y+122, detailW, 17, Component.translatable("mastery.inspect.reset"), () -> {
@@ -173,7 +173,8 @@ public final class TrophyInspectScreen extends JournalScreen {
         MasteryUi.displayCase(g,x+12,y+30,displayW-12,h-65);
         MasteryUi.card(g,x+detailX-6,y+57,detailW+12,actions?89:140);
         if(actions) {
-            MasteryUi.card(g,x+detailX-6,y+183,detailW+12,28);
+            MasteryUi.card(g,x+detailX-6,y+153,detailW+12,47);
+            MasteryUi.text(g,Component.translatable("mastery.inspect.games"),x+detailX,y+160,detailW,MasteryUi.ACCENT);
         } else MasteryUi.divider(g,x+detailX,y+95,detailW);
         int inset=Math.round(motion.lift()*14), shadowAlpha=Math.round(18*(1-motion.lift()*.4f));
         for (int i = 0; i < 7; i++) g.fill(x+18+i*3+inset,y+h-53-i/2,x+displayW-18-i*3-inset,y+h-47+i/2,shadowAlpha<<24);

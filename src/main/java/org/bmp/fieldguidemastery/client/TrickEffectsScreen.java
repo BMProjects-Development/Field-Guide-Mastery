@@ -3,110 +3,132 @@ package org.bmp.fieldguidemastery.client;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
-import org.bmp.fieldguidemastery.game.TrickRun;
+import org.bmp.fieldguidemastery.game.*;
 import java.util.*;
 
-/** The whole cosmetic path is visible, including grey silhouettes of locked tiers. */
+/** Browsing and replaying any style is local; only equipping sends a server request. */
 public final class TrickEffectsScreen extends TrickCompanionScreen {
-    public static final int COUNT=4;
-    private final TrophyVisuals visuals=new TrophyVisuals();
-    private final List<EffectCard> cards=new ArrayList<>();
-    private int selected,x,y,w,h;
+    public static final int COUNT = TrickCosmetics.COUNT;
+    private final TrophyVisuals visuals = new TrophyVisuals();
+    private final TrophyToyEffects particles = new TrophyToyEffects();
+    private final List<EffectCard> cards = new ArrayList<>();
+    private int selected, x, y, w, h;
     private InkButton equip;
-    public TrickEffectsScreen(TrickScreen owner) { super(tr("effects.title"),owner,owner); selected=owner.state()==null?0:owner.state().cosmetic(); }
-    public static int color(int effect,int classic) {
-        return switch(effect) { case 1->0xFFD99A62; case 2->0xFF8CDCC6; case 3->0xFFFFE49B; default->classic; };
+    private long last = System.nanoTime();
+    private float previewAge;
+    private boolean burstPlayed;
+    public TrickEffectsScreen(TrickScreen owner) {
+        super(tr("effects.title"), owner, owner);
+        selected = owner.state() == null ? 0 : owner.state().cosmetic();
     }
-    private int unlocked() { return owner.state()==null?0:owner.state().unlocked(); }
+    public static int color(int effect, int classic) {
+        return switch (effect) {
+            case 1 -> 0xFFD99A62; case 2 -> 0xFF8CDCC6; case 3 -> 0xFFFFE49B;
+            case 4 -> 0xFF9EBD72; case 5 -> 0xFF9CCFE8; case 6 -> 0xFFBE9EE6;
+            case 7 -> 0xFFA9B9F1; default -> classic;
+        };
+    }
+    private int unlocked() { return owner.state() == null ? 0 : owner.state().unlocked(); }
+    private boolean available(int effect) { return TrickCosmetics.unlocked(effect, unlocked()); }
+    private int effectColor() { return color(selected, MasteryUi.medalColor(owner.medal())); }
     @Override protected void init() {
         prepareJournal();
-        w=JOURNAL_WIDTH; h=JOURNAL_HEIGHT; x=(width-w)/2; y=(height-h)/2; cards.clear();
-        int cardW=(w-36)/COUNT;
-        for(int i=0;i<COUNT;i++) cards.add(addRenderableWidget(new EffectCard(x+12+i*(cardW+4),y+35,cardW,h-128,i)));
+        w = JOURNAL_WIDTH; h = JOURNAL_HEIGHT; x = (width-w)/2; y = (height-h)/2; cards.clear();
+        for (int i=0; i<COUNT; i++) cards.add(addRenderableWidget(new EffectCard(x+12+i%2*60, y+35+i/2*43, i)));
         addRenderableWidget(new InkButton(x+12,y+h-26,54,18,Component.translatable("mastery.inspect.back"),this::onClose));
-        equip=addRenderableWidget(new InkButton(x+w-130,y+h-26,118,18,tr("effects.equip"),()-> { owner.chooseEffect(selected); refresh(); }));
-        refresh();
+        var replay = addRenderableWidget(new InkButton(x+70,y+h-26,110,18,tr("effects.replay"),this::replay));
+        replay.setTooltip(Tooltip.create(tr("effects.try_hint")));
+        equip = addRenderableWidget(new InkButton(x+184,y+h-26,144,18,tr("effects.equip"),()-> { owner.chooseEffect(selected); refresh(); }));
+        equip.primary();
+        addRenderableWidget(new InkButton(x+142,y+57,178,68,tr("effects.try"),this::replay) {
+            @Override protected void renderWidget(GuiGraphics g,int mx,int my,float dt) { renderPreview(g,isHoveredOrFocused()); }
+        });
+        replay(); refresh();
+    }
+    private void replay() {
+        previewAge = 0; burstPlayed = false; particles.clear(); particles.style(selected);
+        particles.ring(x+231,y+90,effectColor(),17,true);
     }
     @Override protected void stateChanged() { refresh(); }
     private void refresh() {
-        if(equip==null) return;
-        boolean wearing=owner.state()!=null&&selected==owner.state().cosmetic();
-        equip.active=selected<=unlocked()&&!wearing&&!owner.waiting();
-        equip.setMessage(tr(owner.waiting()?"waiting":wearing?"effects.equipped":selected>unlocked()?"effects.locked":"effects.equip"));
-        for(var card:cards) card.selected=card.index==selected;
+        if (equip == null) return;
+        boolean wearing = owner.state()!=null && selected==owner.state().cosmetic();
+        equip.active = available(selected) && !wearing && !owner.waiting();
+        equip.setMessage(tr(owner.waiting()?"waiting":wearing?"effects.equipped":!available(selected)?"effects.locked":"effects.equip"));
+        for (var card:cards) card.selected = card.index==selected;
     }
     @Override protected void renderJournal(GuiGraphics g,int mx,int my,float dt) {
+        long now = System.nanoTime(); float seconds = Math.clamp((now-last)/1e9f,0,.05f); last=now;
+        previewAge+=seconds; particles.advance(seconds);
         super.renderBackground(g,mx,my,dt); MasteryUi.panel(g,x,y,w,h);
         MasteryUi.text(g,title,x+12,y+10,w-96,MasteryUi.INK);
-        g.drawString(font,(unlocked()+1)+" / "+COUNT,x+w-50,y+10,MasteryUi.MUTED,false);
-        MasteryUi.card(g,x+12,y+h-88,w-24,57);
-        MasteryUi.text(g,tr("effects.name."+selected),x+18,y+h-83,w-36,MasteryUi.ACCENT);
-        Component requirement=selected==0?tr("effects.default"):tr("effects.requirement",
-                TrickRun.format(TrickRun.Mode.BALANCE,TrickRun.thresholds(TrickRun.Mode.BALANCE)[selected-1]),
-                TrickRun.thresholds(TrickRun.Mode.CATCH)[selected-1]);
-        MasteryUi.paragraph(g,requirement,x+18,y+h-67,w-36,2,MasteryUi.INK);
-        float progress=1;
-        if(selected>0 && owner.state()!=null) {
-            progress=0;
-            for(var mode:TrickRun.Mode.values()) progress=Math.max(progress,owner.state().bests().get(mode.ordinal()).score()/(float)TrickRun.thresholds(mode)[selected-1]);
-        }
-        MasteryUi.progress(g,x+18,y+h-40,w-36,progress,MasteryUi.ACCENT);
-        MasteryUi.text(g,tr("effects.cosmetic_only"),x+74,y+h-21,w-212,MasteryUi.MUTED);
+        String count=TrickCosmetics.unlockedCount(unlocked())+" / "+COUNT;
+        g.drawString(font,count,x+w-12-font.width(count),y+10,MasteryUi.MUTED,false);
+        frame(g,x+134,y+35,194,169,selected,false);
+        MasteryUi.text(g,tr("effects.name."+selected),x+142,y+42,178,MasteryUi.INK);
+        MasteryUi.text(g,tr(available(selected)?"effects.preview_ready":"effects.preview_locked"),x+142,y+130,178,MasteryUi.ACCENT);
+        MasteryUi.paragraph(g,tr("effects.description."+selected),x+142,y+144,178,2,MasteryUi.MUTED);
+        int level=TrickCosmetics.level(selected);
+        Component requirement=level==0?tr("effects.default"):tr("effects.requirement",
+                TrickRun.format(TrickRun.Mode.BALANCE,TrickRun.thresholds(TrickRun.Mode.BALANCE)[level-1]),
+                TrickRun.thresholds(TrickRun.Mode.CATCH)[level-1]);
+        MasteryUi.paragraph(g,requirement,x+142,y+168,178,2,MasteryUi.INK);
+        float progress=level==0?1:0;
+        if (level>0 && owner.state()!=null) for (var mode:TrickRun.Mode.values())
+            progress=Math.max(progress,owner.state().bests().get(mode.ordinal()).score()/(float)TrickRun.thresholds(mode)[level-1]);
+        MasteryUi.progress(g,x+142,y+192,178,progress,effectColor());
         super.renderJournal(g,mx,my,dt);
+    }
+    private void renderPreview(GuiGraphics g,boolean hovered) {
+        MasteryUi.displayCase(g,x+142,y+57,178,68);
+        journalScissor(g,x+146,y+61,x+316,y+121);
+        float t=Math.min(previewAge,2.5f), cx=x+231, cy=y+90;
+        float px=cx+(float)Math.sin(t*Math.PI*2/2.5)*27, py=cy-(float)Math.sin(t*Math.PI/2.5)*10;
+        if (previewAge<2.5f) {
+            particles.trail(px+18,py,effectColor());
+            if (previewAge>=1.1f && !burstPlayed) { particles.ring(px,py,effectColor(),19,true); burstPlayed=true; }
+        }
+        TrophyMedal.draw(g,visuals,owner.medal(),px,py,44,-18+t*155,-8,0,0,false,1);
+        particles.render(g);
+        endJournalScissor(g);
+        if (hovered) InkButton.corners(g,x+144,y+59,174,64,0xFFF4E8BD);
+        MasteryUi.text(g,tr("effects.try"),x+149,y+112,164,0xFFE4D9BD);
     }
     private final class EffectCard extends InkButton {
         private final int index;
-        private final TrophyToyEffects particles=new TrophyToyEffects();
-        private long last=System.nanoTime();
-        private float age,nextBurst;
-        EffectCard(int x,int y,int w,int h,int index) {
-            super(x,y,w,h,tr("effects.name."+index),()-> { TrickEffectsScreen.this.selected=index; refresh(); }); this.index=index;
-            setTooltip(Tooltip.create(tr("effects.name."+index).append("\n").append(tr(index<=unlocked()?"effects.preview":"effects.locked_preview"))));
+        EffectCard(int x,int y,int index) {
+            super(x,y,56,40,tr("effects.name."+index),()-> { TrickEffectsScreen.this.selected=index; replay(); refresh(); });
+            this.index=index;
+            setTooltip(Tooltip.create(tr("effects.name."+index).append("\n").append(tr("effects.description."+index))));
         }
         @Override protected void renderWidget(GuiGraphics g,int mx,int my,float dt) {
-            long now=System.nanoTime(); float seconds=Math.clamp((now-last)/1e9f,0,.05f); last=now; age+=seconds;
-            boolean locked=index>unlocked(); int ink=locked?0xFF92918B:color(index,MasteryUi.EDGE);
-            MasteryUi.card(g,getX(),getY(),width,height);
-            if(selected) g.fill(getX()+3,getY()+3,getRight()-3,getBottom()-3,MasteryUi.SURFACE);
-            frame(g,getX(),getY(),width,height,index,ink);
-            if(selected) g.fill(getX()+5,getBottom()-3,getRight()-5,getBottom()-1,MasteryUi.ACCENT);
-            MasteryUi.text(g,tr("effects.short."+index),getX()+6,getY()+9,width-12,locked?MasteryUi.MUTED:MasteryUi.INK);
-            int top=getY()+24,bottom=getBottom()-22;
-            MasteryUi.displayCase(g,getX()+5,top,width-10,bottom-top);
-            journalScissor(g,getX()+6,top+1,getRight()-6,bottom-1);
-            float cx=getX()+width/2f,cy=(top+bottom)/2f;
-            float px=cx+(float)Math.sin(age*2.5)*Math.min(14,width*.18f),py=cy+(float)Math.cos(age*3)*3;
-            float size=Math.min(42,Math.min(width-20,(bottom-top)*.65f));
-            if(locked) {
-                for(int i=0;i<6;i++) g.fill(Math.round(cx-18+i*5),Math.round(cy+7),Math.round(cx-18+i*5)+2,Math.round(cy+7)+2,0xFF72726E);
+            boolean locked=!available(index);
+            frame(g,getX(),getY(),width,height,index,selected);
+            MasteryUi.text(g,tr("effects.short."+index),getX()+5,getY()+6,width-10,locked?MasteryUi.MUTED:MasteryUi.INK);
+            TrophyMedal.draw(g,visuals,owner.medal(),getX()+17,getY()+27,21,-18,-8,0,0,locked,1);
+            int c=locked?MasteryUi.MUTED:color(index,MasteryUi.ACCENT);
+            if (locked) {
+                g.renderOutline(getX()+38,getY()+23,5,5,c); g.fill(getX()+37,getY()+26,getX()+44,getY()+32,c);
+                g.fill(getX()+40,getY()+28,getX()+41,getY()+30,MasteryUi.PAPER);
             } else {
-                particles.advance(seconds); particles.trail(px,py,color(index,MasteryUi.medalColor(owner.medal())));
-                if(age>=nextBurst) { particles.ring(cx,cy,color(index,MasteryUi.medalColor(owner.medal())),size*.5f,true); nextBurst=age+1.4f; }
+                g.fill(getX()+37,getY()+27,getX()+40,getY()+30,c); g.fill(getX()+40,getY()+25,getX()+42,getY()+28,c);
+                g.fill(getX()+42,getY()+23,getX()+44,getY()+26,c);
             }
-            TrophyMedal.draw(g,visuals,owner.medal(),px,py,size,locked?-18:(float)Math.sin(age)*25,-8,0,0,locked,1);
-            if(!locked) particles.render(g);
-            endJournalScissor(g);
-            String status=locked?"effects.locked":owner.state()!=null&&owner.state().cosmetic()==index?"effects.equipped":"effects.unlocked";
-            MasteryUi.text(g,tr(status),getX()+6,getBottom()-15,width-12,locked?MasteryUi.MUTED:MasteryUi.ACCENT);
-            if(isHoveredOrFocused()) InkButton.corners(g,getX()-1,getY()-1,width+2,height+2,MasteryUi.ACCENT);
+            if (owner.state()!=null && owner.state().cosmetic()==index) g.fill(getX()+5,getBottom()-3,getRight()-5,getBottom()-1,MasteryUi.ACCENT);
+            if (isHoveredOrFocused()) InkButton.corners(g,getX()+1,getY()+1,width-2,height-3,MasteryUi.ACCENT);
         }
     }
-    private static void frame(GuiGraphics g,int x,int y,int w,int h,int tier,int color) {
-        g.renderOutline(x,y,w,h,color);
-        if(tier>=1) {
-            g.renderOutline(x+2,y+2,w-4,h-4,color);
-            for(int px:new int[]{x+3,x+w-6}) for(int py:new int[]{y+3,y+h-6}) g.fill(px,py,px+3,py+3,color);
-        }
-        if(tier>=2) {
-            for(int side:new int[]{0,1}) {
-                int left=side==0?x+4:x+w-15;
-                g.fill(left,y+4,left+11,y+6,color); g.fill(left,y+h-6,left+11,y+h-4,color);
-            }
-        }
-        if(tier>=3) {
-            int center=x+w/2;
-            g.fill(center-5,y+1,center+6,y+3,color); g.fill(center-2,y+1,center+3,y+6,color);
-            for(int i=0;i<3;i++) { g.fill(x+1,y+12+i*4,x+4,y+14+i*4,color); g.fill(x+w-4,y+12+i*4,x+w-1,y+14+i*4,color); }
-        }
+    /** Metal rim with a dark recess, lit upper bevel and inset rivets. */
+    private static void frame(GuiGraphics g,int x,int y,int w,int h,int effect,boolean selected) {
+        int metal=color(effect,0xFFB7A17D), dark=0xFF64543F;
+        g.fill(x+2,y+2,x+w,y+h,dark);
+        g.fill(x,y,x+w-1,y+h-2,dark);
+        g.fill(x+1,y+1,x+w-2,y+h-3,metal);
+        g.fill(x+2,y+2,x+w-3,y+3,0x88FFFFFF);
+        g.fill(x+2,y+3,x+3,y+h-4,0x55FFFFFF);
+        g.fill(x+3,y+4,x+w-4,y+h-5,selected?0xFFE1E6CC:0xFFF6EDDA);
+        g.fill(x+3,y+4,x+w-4,y+5,0xFFCEBE9D);
+        for(int px:new int[]{x+2,x+w-5}) for(int py:new int[]{y+2,y+h-6}) g.fill(px,py,px+1,py+1,0xFFFFF1CD);
+        if(selected) g.renderOutline(x,y,w-1,h-2,MasteryUi.ACCENT);
     }
 }

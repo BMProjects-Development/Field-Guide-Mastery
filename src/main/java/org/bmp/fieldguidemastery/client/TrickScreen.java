@@ -98,7 +98,7 @@ public final class TrickScreen extends JournalScreen {
     }
     public void chooseEffect(int effect) {
         if(state==null || waiting || running() || submitting) return;
-        if(effect<0||effect>state.unlocked()) return;
+        if(!TrickCosmetics.unlocked(effect,state.unlocked())) return;
         request(TrickAction.Action.STYLE,challenge(),effect,new byte[0]); refreshWidgets();
     }
     private void invite() {
@@ -112,7 +112,7 @@ public final class TrickScreen extends JournalScreen {
         start.setMessage(tr(waiting||submitting?"waiting":run!=null&&run.finished()||state!=null&&state.phase()==TrickState.Phase.RESULT?"retry":"start"));
         guide.active=rules.active=idle;
         style.active=idle && state!=null;
-        style.setMessage(tr("effects.open",state==null?1:state.unlocked()+1));
+        style.setMessage(tr("effects.open",TrickCosmetics.unlockedCount(state==null?0:state.unlocked()),TrickCosmetics.COUNT));
         for(int i=0;i<tabs.size();i++) { tabs.get(i).active=idle; tabs.get(i).selected=i==mode.ordinal(); }
         boolean result=idle && state!=null && state.phase()==TrickState.Phase.RESULT && state.result()!=null;
         player.visible=invite.visible=result;
@@ -139,6 +139,7 @@ public final class TrickScreen extends JournalScreen {
                 refreshWidgets();
             }
         }
+        effects.style(state==null?0:state.cosmetic());
         effects.advance((float)elapsed);
         MasteryUi.panel(g,x,y,w,h);
         MasteryUi.text(g,title,x+12,y+10,w-174,MasteryUi.INK);
