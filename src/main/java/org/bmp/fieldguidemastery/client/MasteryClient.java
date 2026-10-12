@@ -29,6 +29,7 @@ public final class MasteryClient {
         }
     }
     public static Collection<TrophyDefinition> catalog() { return CATALOG.values(); }
+    public static TrophyDefinition definition(String id) { return CATALOG.get(id); }
     public static TrophyRules rules() { return rules; }
     public static List<MasteryCatalog.CategoryView> categories() {
         return CATEGORIES.values().stream().sorted(Comparator.comparingInt(MasteryCatalog.CategoryView::order)

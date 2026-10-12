@@ -15,7 +15,7 @@ public final class TrophyEmblem {
         draw(g, visuals, view, x, y, lit, 1, true);
     }
     private static void draw(GuiGraphics g, TrophyVisuals visuals, EntryView view, int x, int y, boolean lit, float opacity, boolean locked) {
-        if (lit) g.renderOutline(x - 1, y - 1, 32, 32, MasteryUi.ACCENT);
+        if (lit) InkButton.corners(g, x - 1, y - 1, 32, 32, MasteryUi.ACCENT);
         TrophyMedal.draw(g, visuals, view, x + 15, y + 15, 30, -7, -4, 0, 0, locked, opacity);
     }
     private TrophyEmblem() {}

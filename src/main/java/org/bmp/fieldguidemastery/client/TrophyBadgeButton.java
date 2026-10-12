@@ -33,7 +33,7 @@ public final class TrophyBadgeButton extends InkButton {
         String label = MasteryUi.fit(font, view.milestone() == null ? view.displayName().getString()
                 : view.milestone().count() + " · " + MasteryScreen.roman(view.milestone().tier()), width - 6);
         g.drawString(font, label, getX() + (width - font.width(label)) / 2, getY() + 34, MasteryUi.INK, false);
-        if (lit) g.renderOutline(getX(), getY(), width, height, MasteryUi.EDGE);
+        if (lit) corners(g, getX(), getY(), width, height, MasteryUi.ACCENT);
     }
 }
 
