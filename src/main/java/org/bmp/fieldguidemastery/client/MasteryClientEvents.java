@@ -15,7 +15,7 @@ public final class MasteryClientEvents {
     public static void register(net.neoforged.bus.api.IEventBus modBus) {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(MasteryClientEvents.class);
         modBus.addListener(MasteryClientEvents::keys);
-        modBus.addListener(PlayerMedalLayer::register);
+        modBus.addListener(CharacterPreviewRenderer::register);
     }
     private static void keys(RegisterKeyMappingsEvent event) { event.register(OPEN); }
     public static final KeyMapping OPEN = new KeyMapping("key.mastery.collection", GLFW.GLFW_KEY_M, "key.categories.fieldguidemastery");

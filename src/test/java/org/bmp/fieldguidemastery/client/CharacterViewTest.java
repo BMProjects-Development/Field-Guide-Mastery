@@ -1,0 +1,27 @@
+package org.bmp.fieldguidemastery.client;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class CharacterViewTest {
+    @Test void closeInspectionZoomsFarBeyondFullBodyAndCanBePanned() {
+        var view=new CharacterView();view.scroll(100);
+        for(int i=0;i<240;i++) view.advance(1f/60,0,0,false);
+        assertEquals(3.5,view.zoom(),.001);assertTrue(view.focusHeight()>1.4);
+        view.pan(40,-35);assertEquals(40,view.panX());assertEquals(-35,view.panY());
+        view.reset();assertEquals(1,view.zoom());assertEquals(0,view.panX());assertEquals(0,view.panY());
+    }
+    @Test void draggingFollowsThePointerAndTiltRemainsBounded() {
+        var view=new CharacterView();float initial=view.yaw();view.grab();view.drag(50,50,.05f);
+        assertTrue(view.yaw()>initial);assertTrue(view.pitch()<0);
+        view.drag(0,10000,.05f);assertEquals(-35,view.pitch());
+        view.release(false);float released=view.yaw();view.advance(.05f,0,0,false);assertEquals(released,view.yaw());
+    }
+    @Test void zoomLimitsAndIdleGazeRemainStableUnderExtremeInput() {
+        var view=new CharacterView();view.scroll(-10000);
+        for(int i=0;i<240;i++) view.advance(1f/60,100,-100,true);
+        assertEquals(.65,view.zoom(),.001);assertTrue(Math.abs(view.lookX())<=12.001);assertTrue(Math.abs(view.lookY())<=14.001);
+        for(int i=0;i<240;i++) view.advance(1f/60,0,0,false);
+        assertEquals(0,view.lookX(),.001);assertEquals(0,view.lookY(),.001);
+    }
+}

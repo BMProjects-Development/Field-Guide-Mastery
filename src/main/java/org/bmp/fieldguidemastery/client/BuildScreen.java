@@ -3,14 +3,12 @@ package org.bmp.fieldguidemastery.client;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import org.bmp.fieldguidemastery.network.*;
 import org.bmp.fieldguidemastery.progress.*;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import java.util.*;
 
 /** Dressing room: equipment and build stats. Rewards belong to individual medals. */
@@ -18,14 +16,14 @@ public final class BuildScreen extends JournalScreen {
     private enum Tab { MEDALS, BONUSES }
     private final Screen parent;
     private final TrophyVisuals visuals = new TrophyVisuals();
-    private final MedalMotion motion = new MedalMotion();
+    private final CharacterView motion = new CharacterView();
     private final TrophyToyEffects effects = new TrophyToyEffects();
     private final List<InkButton> slots = new ArrayList<>(), rows = new ArrayList<>(), tabs = new ArrayList<>();
     private Tab tab = Tab.MEDALS;
     private String selected, query = "", pressedEntry = "", lastEntry = "";
     private int slot, page, x, y, sourceSlot = -1, lastSource = -2;
-    private boolean all, turning, dragged;
-    private float zoom = 1, arrival;
+    private boolean all, turning, panning, dragged;
+    private float arrival, reaction = -1;
     private double pressX, pressY;
     private long frame, dragTime, revision = -1, catalogRevision = -1, tap, lastClick;
     private int lastCombat = -1;
@@ -41,7 +39,7 @@ public final class BuildScreen extends JournalScreen {
     private void inspect(EntryView v) { if (v != null) minecraft.setScreen(new TrophyInspectScreen(v, v.tier() < 1, this)); }
     @Override protected void init() {
         prepareJournal(); x = (width - JOURNAL_WIDTH) / 2; y = (height - JOURNAL_HEIGHT) / 2;
-        frame = System.nanoTime(); arrival = 0; cancelGesture();
+        frame = System.nanoTime(); arrival = 0; reaction = -1; cancelGesture();
         addRenderableWidget(new InkButton(x + 312, y + 6, 16, 16, Component.literal("×"), this::onClose));
         addRenderableWidget(new InkButton(x + 286, y + 6, 22, 16, Component.literal("?"),
                 () -> minecraft.setScreen(new MasteryHelpScreen(this, selected()))));
@@ -86,7 +84,7 @@ public final class BuildScreen extends JournalScreen {
         }
         previous = addRenderableWidget(new InkButton(x + 180, y + 183, 18, 18, Component.literal("‹"), () -> { page--; refresh(); }));
         next = addRenderableWidget(new InkButton(x + 310, y + 183, 18, 18, Component.literal("›"), () -> { page++; refresh(); }));
-        addRenderableWidget(new InkButton(x + 12, y + 214, 43, 18, Component.translatable("mastery.build.pose"), () -> { motion.reset(); zoom = 1; effects.clear(); }));
+        addRenderableWidget(new InkButton(x + 12, y + 214, 43, 18, Component.translatable("mastery.build.pose"), () -> { motion.reset(); effects.clear(); }));
         remove = addRenderableWidget(new InkButton(x + 58, y + 214, 48, 18, Component.translatable("mastery.build.remove"), () -> remove(slot)));
         inspect = addRenderableWidget(new InkButton(x + 109, y + 214, 61, 18, Component.translatable("mastery.build.inspect"), () -> inspect(selected())));
         equip = addRenderableWidget(new InkButton(x + 180, y + 214, 148, 18, Component.translatable("mastery.build.equip"), () -> equip(selected(), slot))).primary();
@@ -142,14 +140,19 @@ public final class BuildScreen extends JournalScreen {
     @Override public void tick() { if (revision != BuildClient.revision() || catalogRevision != MasteryClient.revision() || lastCombat != BuildClient.combatSeconds()) refresh(); }
     @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
         long now = System.nanoTime(); float seconds = Math.clamp((now - frame) / 1_000_000_000f, 0, .05f); frame = now; arrival += seconds;
-        motion.lookAt((mx - x - 91) / 65f, (my - y - 96) / 75f, canvas(mx, my) && !turning);
-        motion.advance(seconds, turning); effects.advance(seconds);
-        MasteryUi.panel(g, x, y, 340, 240); MasteryUi.text(g, title, x + 12, y + 10, 160, MasteryUi.INK);
+        if (reaction >= 0) reaction += seconds;
+        motion.advance(seconds, (mx - x - 91) / 65f, (my - y - 96) / 75f, canvas(mx, my) && !turning && !panning);
+        effects.advance(seconds);
+        MasteryUi.panel(g, x, y, 340, 240);
+        Component heading = Math.abs(motion.zoom() - 1) > .05f ? title.copy().append(" · " + String.format(Locale.ROOT,"%.1f×",motion.zoom())) : title;
+        MasteryUi.text(g, heading, x + 12, y + 10, 160, MasteryUi.INK);
         MasteryUi.text(g, Component.translatable("mastery.build.slot", slot + 1), x + 180, y + 10, 100, MasteryUi.MUTED);
         MasteryUi.displayCase(g, x + 12, y + 32, 158, 171); MasteryUi.card(g, x + 177, y + 53, 154, 150);
         renderPlayer(g);
-        centered(g, minecraft.player == null ? "" : minecraft.player.getName().getString(), y + 41, 0xFFE2D3AF);
-        if (BuildClient.state() != null && !BuildClient.state().title().isEmpty()) centered(g, BuildClient.cosmeticLabel(BuildClient.state().title()).getString(), y + 53, 0xFFD8BA77);
+        g.fill(x + 17, y + 159, x + 165, y + 173, 0xFF302D29);
+        String name = minecraft.player == null ? "" : minecraft.player.getName().getString();
+        if (BuildClient.state() != null && !BuildClient.state().title().isEmpty()) name += " · " + BuildClient.cosmeticLabel(BuildClient.state().title()).getString();
+        centered(g, name, y + 162, 0xFFE2D3AF);
         if (tab == Tab.MEDALS) {
             MasteryUi.searchField(g, x + 180, y + 55, 107, 19, search.isFocused());
             if (visible.isEmpty()) MasteryUi.paragraph(g, Component.translatable("mastery.build.no_medals"), x + 188, y + 85, 132, 6, MasteryUi.MUTED);
@@ -185,21 +188,26 @@ public final class BuildScreen extends JournalScreen {
     private void renderPlayer(GuiGraphics g) {
         var p = minecraft.player; if (p == null) return;
         float body = p.yBodyRot, head = p.yHeadRot, oldHead = p.yHeadRotO, yaw = p.getYRot(), pitch = p.getXRot();
-        float rise = Math.clamp((arrival - .25f) / 1.0f, 0, 1); float sitting = 1 - rise * rise * (3 - 2 * rise);
-        journalScissor(g, x + 17, y + 64, x + 165, y + 171);
+        var animation = CharacterAnimation.sample(arrival, reaction, motion.turnSpeed());
+        journalScissor(g, x + 17, y + 37, x + 165, y + 157);
         try {
+            if (motion.zoom() < 1.4f) {
+                int cx = x + 91 + Math.round(motion.panX()), fy = y + 97 + Math.round(motion.focusHeight() * 52 * motion.zoom() + motion.panY());
+                for (int i = 0; i < 6; i++) g.fill(cx - 23 + i * 3, fy + 2 + i / 2, cx + 23 - i * 3, fy + 6 - i / 2, 0x1220211E);
+            }
             // Rotate the preview frame, not the entity's oppositely signed body yaw.
-            p.yBodyRot = 180; p.setYRot(180 - motion.headY() * 2); p.yHeadRot = p.yHeadRotO = p.getYRot(); p.setXRot(-motion.headX() * 2);
-            var rotation = new Quaternionf().rotateZ((float)Math.PI).rotateX((float)Math.toRadians(Math.clamp(motion.pitch(), -25, 25)))
-                    .rotateY((float)Math.toRadians(motion.yaw())).rotateZ((float)Math.toRadians(motion.roll() * .3f));
-            PlayerMedalLayer.begin(g.pose().last().pose().m00()); CharacterPreviewPose.begin(sitting);
-            InventoryScreen.renderEntityInInventory(g, x + 91, y + 166 + sitting * 32 + motion.bob() * 2, 52 * zoom, new Vector3f(), rotation, new Quaternionf(), p);
+            p.yBodyRot = 180; p.setYRot(180 - motion.lookY()); p.yHeadRot = p.yHeadRotO = p.getYRot(); p.setXRot(-motion.lookX());
+            var rotation = new Quaternionf().rotateZ((float)Math.PI).rotateX((float)Math.toRadians(motion.pitch()))
+                    .rotateY((float)Math.toRadians(motion.yaw()));
+            float scale = 52 * motion.zoom();
+            float floor = y + 97 + (motion.focusHeight() + animation.lowering()) * scale + motion.panY();
+            CharacterPreviewRenderer.draw(g, p, x + 91 + motion.panX(), floor, scale, rotation, animation);
             effects.render(g);
         } finally {
-            CharacterPreviewPose.end(); PlayerMedalLayer.end(); p.yBodyRot = body; p.yHeadRot = head; p.yHeadRotO = oldHead; p.setYRot(yaw); p.setXRot(pitch); endJournalScissor(g);
+            p.yBodyRot = body; p.yHeadRot = head; p.yHeadRotO = oldHead; p.setYRot(yaw); p.setXRot(pitch); endJournalScissor(g);
         }
     }
-    private boolean canvas(double mx, double my) { return mx >= x + 17 && mx < x + 165 && my >= y + 64 && my < y + 171; }
+    private boolean canvas(double mx, double my) { return mx >= x + 17 && mx < x + 165 && my >= y + 37 && my < y + 157; }
     private int slotAt(double mx, double my) { for (int i = 0; i < 6; i++) if (slots.get(i).isMouseOver(mx, my)) return i; return -1; }
     private EntryView rowAt(double mx, double my) {
         if (tab != Tab.MEDALS) return null;
@@ -207,31 +215,28 @@ public final class BuildScreen extends JournalScreen {
         return null;
     }
     private int dropSlot(double mx, double my) {
-        int target = slotAt(mx, my); if (target >= 0) return target;
-        if (!canvas(mx, my)) return -1;
-        target = PlayerMedalLayer.hit(mx, my); if (target >= 0) return target;
-        var v = BuildClient.entry(pressedEntry); return v == null ? slot : quickSlot(v);
+        return slotAt(mx, my);
     }
     private void pressMedal(EntryView v, int origin, double mx, double my) {
         sourceSlot = origin; pressedEntry = v == null ? "" : v.id(); pressX = mx; pressY = my; dragged = false;
     }
-    private void cancelGesture() { pressedEntry = ""; sourceSlot = -1; dragged = turning = false; }
+    private void cancelGesture() { pressedEntry = ""; sourceSlot = -1; dragged = turning = panning = false; motion.release(false); }
     @Override protected boolean clickJournal(double mx, double my, int button) {
         int target = slotAt(mx, my); EntryView row = rowAt(mx, my);
-        int chest = canvas(mx, my) ? PlayerMedalLayer.hit(mx, my) : -1;
         if (button == 1) {
-            EntryView v = target >= 0 ? worn(target) : chest >= 0 ? worn(chest) : row;
+            if (canvas(mx, my)) { panning = true; return true; }
+            EntryView v = target >= 0 ? worn(target) : row;
             if (v != null) { inspect(v); return true; }
         }
         if (button == 0) {
             if (target >= 0) { slot = target; pressMedal(worn(target), target, mx, my); refresh(); return true; }
             if (row != null) { pressMedal(row, -1, mx, my); select(row); return true; }
-            if (chest >= 0 && worn(chest) != null) { slot = chest; select(worn(chest)); pressMedal(worn(chest), chest, mx, my); return true; }
             if (canvas(mx, my)) { turning = true; dragged = false; pressX = mx; pressY = my; dragTime = System.nanoTime(); motion.grab(); return true; }
         }
         return super.clickJournal(mx, my, button);
     }
     @Override protected boolean dragJournal(double mx, double my, int button, double dx, double dy) {
+        if (button == 1 && panning) { motion.pan((float)dx, (float)dy); return true; }
         if (button == 0 && !pressedEntry.isEmpty()) { dragged |= Math.hypot(mx - pressX, my - pressY) > 4; return true; }
         if (button == 0 && turning) {
             dragged |= Math.hypot(mx - pressX, my - pressY) > 3;
@@ -241,6 +246,7 @@ public final class BuildScreen extends JournalScreen {
         return super.dragJournal(mx, my, button, dx, dy);
     }
     @Override protected boolean releaseJournal(double mx, double my, int button) {
+        if (button == 1 && panning) { panning = false; return true; }
         if (button == 0 && (!pressedEntry.isEmpty() || sourceSlot >= 0)) {
             if (dragged && BuildClient.combatSeconds() == 0) {
                 int target = dropSlot(mx, my);
@@ -261,16 +267,16 @@ public final class BuildScreen extends JournalScreen {
             turning = false; motion.release(dragged && System.nanoTime() - dragTime < 100_000_000L);
             if (!dragged && canvas(mx, my)) {
                 long now = System.nanoTime();
-                if (now - tap < 300_000_000L) { motion.reset(); zoom = 1; tap = 0; }
-                else { tap = now; motion.poke((float)(mx - x - 91) / 60, -.6f, true); effects.ring((float)mx, (float)my, 0xD1A340, 5, false); minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.CHAIN_HIT, 1.1f, .18f)); }
+                if (now - tap < 300_000_000L) { motion.reset(); tap = 0; }
+                else { tap = now; reaction = 0; effects.ring((float)mx, (float)my, 0xD1A340, 5, false); minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.WOOL_HIT, .9f, .12f)); }
             }
             return true;
         }
         return super.releaseJournal(mx, my, button);
     }
     @Override protected boolean scrollJournal(double mx, double my, double horizontal, double vertical) {
-        if (!pressedEntry.isEmpty() || turning) return true;
-        if (canvas(mx, my)) { zoom = Math.clamp(zoom + (float)vertical * .06f, .85f, 1.12f); return true; }
+        if (!pressedEntry.isEmpty() || turning || panning) return true;
+        if (canvas(mx, my)) { motion.scroll((float)vertical); return true; }
         if (tab == Tab.MEDALS && mx >= x + 177 && mx < x + 331 && my >= y + 75 && my < y + 203 && vertical != 0) { page += vertical > 0 ? -1 : 1; refresh(); return true; }
         return super.scrollJournal(mx, my, horizontal, vertical);
     }

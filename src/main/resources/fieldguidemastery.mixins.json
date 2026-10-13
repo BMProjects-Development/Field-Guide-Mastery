@@ -9,7 +9,6 @@
     "LivingEntityMixin"
   ],
   "client": [
-    "client.PlayerModelPoseMixin",
     "client.MobSoundAccessor",
     "client.LivingSoundAccessor",
     "client.ChatComponentMixin",
