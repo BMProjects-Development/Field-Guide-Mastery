@@ -4,9 +4,11 @@ Press **M** for your collection. Select a trophy to see its progress, ranks and 
 
 ## Rewards and builds
 
-Open **Mastery** from the collection, or use `/mastery build`. The dressing room shows your actual character and six medal slots: three on either side. Select a slot, choose an earned medal, and press **Equip**. **Remove** clears that slot. Only one medal per species or collector series can be worn. Higher ranks and milestones from the same series compete for that slot.
+Open **Mastery** from the collection, or use `/mastery build`. Your character rises from a lotus pose when the dressing room opens. Six medals form a compact block of two rows of three on the upper left chest, with the six equipment slots underneath the character. Select a slot, choose an earned medal, and press **Equip**. **Remove** clears that slot. Only one medal per species or collector series can be worn. Higher ranks and milestones from the same series compete for that slot.
 
-Drag the character to rotate, scroll to zoom, click for a reaction, and double-click or press **Pose** to reset. Right-click a medal on the character or in a slot to open its full inspection. The Medals tab supports search and an **All / Owned** filter. Hover a medal for both traits, specialization and passive species bonuses. The Stats tab shows the combined general bonuses and their caps.
+Drag an empty part of the showcase to rotate, scroll to zoom, click for a reaction, and double-click the character or press **Pose** to reset. Right-click a medal on the character, in a slot or in the list to inspect it. The Medals tab supports search and an **All / Owned** filter. The Stats tab shows combined equipment bonuses. The separate **?** handbook contains the selected medal's traits, specialization, passive bonuses and rules; scroll with the mouse wheel or keyboard.
+
+Double-click a list medal to equip it in a free slot, or replace the selected slot if all are occupied. Double-click a slot to remove its medal. Drag a medal from the list onto a slot or the character to equip it. Drag between slots to swap medals atomically. Drag from a slot back to the list to remove it. Dragging an already worn medal from the list moves the existing medal instead of creating a duplicate.
 
 Every medal has two build traits. Species trophies also grant extra damage and defence against their own species; plant trophies improve gathering their own plant within the shared mining cap. Power grows through rank IV and stays the same at ranks V–VII. Changing equipment requires 15 seconds without dealing or taking damage; this includes PvP and environmental damage received. The timer continues across a quick reconnect while the server runs.
 
@@ -26,7 +28,7 @@ Luck affects loot tables that explicitly use luck, such as fishing; it does not 
 
 ## Claiming rewards
 
-Choose a trophy, then open **Rewards**. Claim each earned rank separately. Previously earned trophies are eligible too. Ordinary trophies unlock their earlier rewards in order. Each collector medal grants only its own rank's reward once; it does not also grant lower ranks. Make room in the inventory before claiming.
+Open the individual medal's card or inspection, then choose **Rewards**. Rewards belong to the medal, separately from the dressing room. You can also open the selected rank's rewards from a trophy's Ranks page. Claim each earned rank separately. Previously earned trophies are eligible too. Ordinary trophies unlock their earlier rewards in order. Each collector medal grants only its own rank's reward once; it does not also grant lower ranks. Make room in the inventory before claiming.
 
 With the default seven ranks:
 

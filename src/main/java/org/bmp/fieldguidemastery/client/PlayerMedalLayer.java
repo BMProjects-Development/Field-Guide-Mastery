@@ -27,7 +27,7 @@ public final class PlayerMedalLayer extends RenderLayer<AbstractClientPlayer, Pl
     public static void begin(float scale) { preview = true; guiScale = scale; java.util.Arrays.fill(POINTS, null); }
     public static void end() { preview = false; }
     public static int hit(double mx, double my) {
-        int best = -1; double distance = 64;
+        int best = -1; double distance = 16;
         for (int i = 0; i < POINTS.length; i++) if (POINTS[i] != null) {
             double d = Math.pow(mx - POINTS[i].x, 2) + Math.pow(my - POINTS[i].y, 2);
             if (d < distance) { distance = d; best = i; }
@@ -48,10 +48,10 @@ public final class PlayerMedalLayer extends RenderLayer<AbstractClientPlayer, Pl
             var v = BuildClient.entry(BuildClient.state().equipped().get(i)); if (v == null || v.tier() < 1) continue;
             g.pose().pushPose();
             try {
-                g.pose().translate(i < 3 ? -.13 : .13, .16 + (i % 3) * .18, -.22);
+                g.pose().translate(.045 + (i % 3) * .075, .13 + (i / 3) * .095, -.205);
                 Vector3f normal = g.pose().last().pose().transformDirection(new Vector3f(0, 0, -1));
                 if (normal.z > 0) POINTS[i] = g.pose().last().pose().transformPosition(new Vector3f()).div(guiScale);
-                g.pose().scale(-.0047f, .0047f, -.0047f);
+                g.pose().scale(-.00185f, .00185f, -.00185f);
                 g.pose().translate(0, 0, -260);
                 TrophyMedal.draw(g, visuals, v, 0, 0, 32, 0, 0, 0, 0, false, 1, player.getGameProfile().getName());
             } finally { g.pose().popPose(); }

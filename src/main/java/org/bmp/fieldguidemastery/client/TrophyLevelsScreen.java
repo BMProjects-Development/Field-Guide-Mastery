@@ -35,7 +35,9 @@ public final class TrophyLevelsScreen extends JournalScreen {
         prepareJournal();
         w = JOURNAL_WIDTH; h = JOURNAL_HEIGHT; x = (width - w) / 2; y = (height - h) / 2;
         slots = Math.max(1, Math.min(rules() == null ? 7 : rules().levels(), (w - 60) / 34)); page = (selected - 1) / slots;
-        addRenderableWidget(new InkButton(x + 12, y + h - 26, 108, 18, Component.translatable("mastery.back_card"), this::onClose));
+        addRenderableWidget(new InkButton(x + 12, y + h - 26, 100, 18, Component.translatable("mastery.back_card"), this::onClose));
+        if (ownerName.equals(TrophyMedal.localOwnerName())) addRenderableWidget(new InkButton(x + 116, y + h - 26, 100, 18,
+                Component.translatable("mastery.build.tab.rewards"), () -> minecraft.setScreen(new MedalRewardsScreen(entry, this, selected))));
         addRenderableWidget(new InkButton(x + w - 28, y + 6, 16, 16, Component.literal("×"), this::onClose));
         levels.clear();
         for (int i = 0; i < slots; i++) {
@@ -54,7 +56,7 @@ public final class TrophyLevelsScreen extends JournalScreen {
         previous = addRenderableWidget(new InkButton(x + 12, y + 60, 18, 18, Component.literal("‹"), () -> { page--; refresh(); }));
         next = addRenderableWidget(new InkButton(x + w - 30, y + 60, 18, 18, Component.literal("›"), () -> { page++; refresh(); }));
         refresh();
-        var inspect = addRenderableWidget(new InkButton(x + w - 120, y + h - 26, 108, 18, Component.translatable("mastery.inspect"),
+        var inspect = addRenderableWidget(new InkButton(x + 220, y + h - 26, 108, 18, Component.translatable("mastery.inspect"),
                 () -> minecraft.setScreen(new TrophyInspectScreen(preview(selected), selected > entry.tier(), this, ownerName))));
         inspect.active = rules() != null;
     }

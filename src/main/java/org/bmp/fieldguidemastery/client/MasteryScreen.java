@@ -29,7 +29,7 @@ public final class MasteryScreen extends JournalScreen {
     private long revision = -1;
     private String hoveredId = "";
     private long hoverSince;
-    private InkButton back, previous, next, research, guide, levels, inspect, trophiesTab, achievementsTab, categoryPrevious, categoryNext;
+    private InkButton back, previous, next, research, guide, levels, inspect, trophiesTab, achievementsTab, buildTab, rewards, categoryPrevious, categoryNext;
 
     public MasteryScreen(UUID owner, String ownerName, String selected, Screen parent) {
         super(Component.translatable("mastery.collection"));
@@ -71,11 +71,12 @@ public final class MasteryScreen extends JournalScreen {
         bw = w - 32;
         cols = Math.max(1, (bw - 24) / 68); rows = Math.max(1, (h - 126) / 50); cellWidth = (bw - 20) / cols;
         addRenderableWidget(new InkButton(x + w - 28, y + 6, 16, 16, Component.literal("×"), () -> minecraft.setScreen(parent)));
-        trophiesTab = addRenderableWidget(new InkButton(x + 12, y + 30, 72, 18, Component.translatable("mastery.tab.trophies"), () -> selectTab(false)));
-        achievementsTab = addRenderableWidget(new InkButton(x + 88, y + 30, 104, 18, Component.translatable("mastery.tab.achievements"), () -> selectTab(true)));
-        var build = addRenderableWidget(new InkButton(x + 196, y + 30, 104, 18, Component.translatable("mastery.build.title"),
+        trophiesTab = addRenderableWidget(new InkButton(x + 12, y + 30, 92, 18, Component.translatable("mastery.tab.trophies"), () -> selectTab(false)));
+        achievementsTab = addRenderableWidget(new InkButton(x + 108, y + 30, 92, 18, Component.translatable("mastery.tab.achievements"), () -> selectTab(true)));
+        buildTab = addRenderableWidget(new InkButton(x + 204, y + 30, 92, 18, Component.translatable("mastery.build.title"),
                 () -> BuildClient.request(BuildAction.Action.OPEN, board() ? "" : selected, 0)));
-        build.visible = own();
+        rewards = addRenderableWidget(new InkButton(x + 204, y + 30, 92, 18, Component.translatable("mastery.build.tab.rewards"),
+                () -> minecraft.setScreen(new MedalRewardsScreen(selected(), this))));
         filters.clear();
         int[] widths = {46, 72, 85, 69}; int tx = x + 12;
         for (Filter value : Filter.values()) {
@@ -144,6 +145,8 @@ public final class MasteryScreen extends JournalScreen {
         revision = MasteryClient.revision();
         boolean board = board();
         search.visible = trophiesTab.visible = achievementsTab.visible = board;
+        buildTab.visible = board && own();
+        rewards.visible = !board && own() && selected() != null;
         trophiesTab.selected = !achievements; achievementsTab.selected = achievements; back.visible = !board;
         for (Filter value : Filter.values()) { var b = filters.get(value.ordinal()); b.visible = board && !achievements && !category.equals(CollectionMilestones.CATEGORY); b.selected = value == filter; }
         var cats = categories();

@@ -51,17 +51,15 @@ public final class TrophyInspectScreen extends JournalScreen {
         card.selected=!actions;
         var toys=addRenderableWidget(new InkButton(x+detailX+(detailW+4)/2,y+33,(detailW-4)/2,20,Component.translatable("mastery.inspect.actions"),()->{ actions=true; rebuildWidgets(); }));
         toys.selected=actions;
-        var help=addRenderableWidget(new InkButton(x+12,y+h-26,22,18,Component.literal("?"),()->{}));
-        help.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.controls").append("\n").append(Component.translatable("mastery.inspect.touch"))));
+        addRenderableWidget(new InkButton(x+12,y+h-26,22,18,Component.literal("?"),()->minecraft.setScreen(new MasteryHelpScreen(this, entry))));
         if (!locked && ownerName.equals(TrophyMedal.localOwnerName()) && minecraft.player != null
                 && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id())) {
-            addRenderableWidget(new InkButton(x + detailX, y + h - 26, detailW, 18, Component.translatable("mastery.build.title"),
-                    () -> BuildClient.request(org.bmp.fieldguidemastery.network.BuildAction.Action.OPEN, entry.id(), 0)));
+            addRenderableWidget(new InkButton(x + detailX, y + h - 26, detailW, 18, Component.translatable("mastery.build.tab.rewards"),
+                    () -> minecraft.setScreen(new MedalRewardsScreen(entry, this))));
         }
         if(!actions) return;
         var tricks=addRenderableWidget(new InkButton(x+detailX,y+155,detailW,18,Component.translatable("mastery.tricks.title"),()->minecraft.setScreen(new TrickScreen(this,entry))));
         tricks.active=!locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id());
-        tricks.setTooltip(Tooltip.create(Component.translatable("mastery.tricks.intro")));
         addRenderableWidget(new InkButton(x+detailX,y+177,detailW,18,Component.translatable("mastery.coin.play_short"),()-> {
             if(coinSession.medal.isEmpty() && !locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id())) coinSession.medal=entry.id();
             minecraft.setScreen(new CoinGameScreen(this,coinSession,false));
@@ -72,11 +70,9 @@ public final class TrophyInspectScreen extends JournalScreen {
         var flip=addRenderableWidget(new InkButton(x+detailX,y+63,detailW,18,Component.translatable("mastery.inspect.flip"),this::flip) {
             @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {}
         });
-        flip.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.flip_hint")));
         var toss=addRenderableWidget(new InkButton(x+detailX,y+85,detailW,18,Component.translatable("mastery.inspect.toss"),() -> {
             turning=false; lastTap=0; catchAge=1; motion.toss(); metalSound(1.1f);
         }) { @Override public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {} });
-        toss.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.toss_hint")));
     }
     private boolean canvas(double mx, double my) { return mx >= x+8 && mx < x+displayW && my >= y+30 && my < y+h-37; }
     private float medalSize() { return Math.min(112,displayW-24)*zoom; }

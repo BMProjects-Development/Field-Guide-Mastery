@@ -94,6 +94,18 @@ public final class BuildServer {
         if (!player.isAlive() || player.isSpectator()) return;
         String notice = "";
         switch (packet.action()) {
+            case SWAP -> {
+                if (packet.value() < 0 || packet.value() >= BuildRules.SLOTS * BuildRules.SLOTS) return;
+                int from = packet.value() / BuildRules.SLOTS, to = packet.value() % BuildRules.SLOTS;
+                if (from == to || data.equippedMedals.get(from).isEmpty() || !data.equippedMedals.get(from).equals(packet.entry())) return;
+                if (COMBAT.getOrDefault(player.getUUID(), 0L) > tick) { send(player, false, "mastery.build.in_combat"); return; }
+                Collections.swap(data.equippedMedals, from, to);
+                if (!MasteryServer.saveBuild(player)) {
+                    Collections.swap(data.equippedMedals, from, to); MasteryServer.saveBuild(player);
+                    send(player, false, "mastery.build.storage"); return;
+                }
+                refresh(player);
+            }
             case EQUIP, REMOVE -> {
                 if (packet.value() < 0 || packet.value() >= BuildRules.SLOTS) return;
                 if (COMBAT.getOrDefault(player.getUUID(), 0L) > tick) { send(player, false, "mastery.build.in_combat"); return; }
