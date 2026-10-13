@@ -8,6 +8,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgressStoreTest {
     @TempDir Path directory;
+    @Test void oldSavesStartWithEmptyBuildAndUnclaimedRewards() throws Exception {
+        UUID player = UUID.randomUUID();
+        Files.writeString(directory.resolve(player + ".json"), "{\"schemaVersion\":1,\"entries\":{}}");
+        var store = new ProgressStore(directory); var p = store.get(player);
+        assertTrue(store.writable(player)); assertEquals(6, p.equippedMedals.size());
+        assertTrue(p.equippedMedals.stream().allMatch(String::isEmpty)); assertTrue(p.claimedRewards.isEmpty());
+    }
+    @Test void buildClaimsAndCosmeticsSurviveReload() {
+        UUID player = UUID.randomUUID(); var store = new ProgressStore(directory); var p = store.get(player);
+        p.equippedMedals.set(4, "guide:zombie"); p.claimedRewards.put("guide:zombie", 7);
+        p.title = RewardRules.cosmeticKey("guide:zombie", 7); p.prefix = RewardRules.cosmeticKey("guide:zombie", 6);
+        store.changed(player); assertTrue(store.save(player));
+        var restored = new ProgressStore(directory).get(player);
+        assertEquals(p.equippedMedals, restored.equippedMedals); assertEquals(p.claimedRewards, restored.claimedRewards);
+        assertEquals(p.title, restored.title); assertEquals(p.prefix, restored.prefix);
+    }
+    @Test void malformedBuildIsProtectedFromOverwrite() throws Exception {
+        UUID player = UUID.randomUUID(); Path file = directory.resolve(player + ".json");
+        String contents = "{\"schemaVersion\":1,\"entries\":{},\"equippedMedals\":[\"bad\"]}";
+        Files.writeString(file, contents); var store = new ProgressStore(directory);
+        assertFalse(store.writable(player)); store.changed(player); assertFalse(store.save(player));
+        assertEquals(contents, Files.readString(file));
+    }
     @Test void progressSurvivesReloadAndPlayersRemainIndependent() {
         UUID first = UUID.randomUUID(), second = UUID.randomUUID();
         ProgressStore store = new ProgressStore(directory);

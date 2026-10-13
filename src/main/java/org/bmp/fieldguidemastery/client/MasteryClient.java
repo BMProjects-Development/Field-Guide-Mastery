@@ -92,6 +92,7 @@ public final class MasteryClient {
         PacketDistributor.sendToServer(new MasteryAction(action, entry));
     }
     public static void clear() {
+        BuildClient.clear();
         CoinClient.clear();
         TrophyCelebration.clear();
         TrophyChat.clear();

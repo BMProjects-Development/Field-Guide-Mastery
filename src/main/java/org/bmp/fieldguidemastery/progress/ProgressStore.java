@@ -30,6 +30,10 @@ public final class ProgressStore {
                 if (p == null || p.actions < 0 || p.researchedAt < 0 || p.variants == null)
                     throw new IOException("Invalid entry " + entry.getKey());
             }
+            if (data.equippedMedals == null || data.equippedMedals.size() != BuildRules.SLOTS
+                    || data.equippedMedals.stream().anyMatch(Objects::isNull) || data.claimedRewards == null
+                    || data.claimedRewards.values().stream().anyMatch(v -> v == null || v < 0)
+                    || data.title == null || data.prefix == null) throw new IOException("Invalid build save");
             return data;
         } catch (Exception e) {
             readOnly.add(uuid);
@@ -38,8 +42,9 @@ public final class ProgressStore {
         }
     }
     public boolean writable(UUID uuid) { get(uuid); return !readOnly.contains(uuid); }
-    public void save(UUID uuid) {
-        if (!dirty.contains(uuid) || readOnly.contains(uuid)) return;
+    public boolean save(UUID uuid) {
+        if (readOnly.contains(uuid)) return false;
+        if (!dirty.contains(uuid)) return true;
         try {
             Files.createDirectories(directory);
             Path destination = directory.resolve(uuid + ".json");
@@ -48,7 +53,8 @@ public final class ProgressStore {
             try { Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
             catch (AtomicMoveNotSupportedException e) { Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING); }
             dirty.remove(uuid);
-        } catch (IOException e) { LogUtils.getLogger().error("Cannot save mastery for {}", uuid, e); }
+            return true;
+        } catch (IOException e) { LogUtils.getLogger().error("Cannot save mastery for {}", uuid, e); return false; }
     }
     public void saveAll() { for (UUID uuid : List.copyOf(dirty)) save(uuid); }
     public void unload(UUID uuid) { save(uuid); if (!dirty.contains(uuid)) loaded.remove(uuid); }

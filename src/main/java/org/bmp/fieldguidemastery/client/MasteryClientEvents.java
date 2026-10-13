@@ -15,6 +15,7 @@ public final class MasteryClientEvents {
     public static void register(net.neoforged.bus.api.IEventBus modBus) {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(MasteryClientEvents.class);
         modBus.addListener(MasteryClientEvents::keys);
+        modBus.addListener(PlayerMedalLayer::register);
     }
     private static void keys(RegisterKeyMappingsEvent event) { event.register(OPEN); }
     public static final KeyMapping OPEN = new KeyMapping("key.mastery.collection", GLFW.GLFW_KEY_M, "key.categories.fieldguidemastery");
@@ -25,10 +26,15 @@ public final class MasteryClientEvents {
         }
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { MasteryClient.clear(); }
+    @SubscribeEvent public static void breakSpeed(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed event) {
+        if (event.getEntity() == Minecraft.getInstance().player) event.setNewSpeed((float)(event.getNewSpeed()
+                * org.bmp.fieldguidemastery.progress.BuildRules.harvestMultiplier(BuildClient.medals(),
+                com.evandev.fieldguide.entry.EntryResolver.getEntryId(event.getState().getBlock()).toString())));
+    }
     @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre event) {
         var screen = event.getScreen();
         if (!(screen instanceof BookScreen || screen instanceof MasteryScreen || screen instanceof TrophyLevelsScreen
-                || screen instanceof TrophyComparisonScreen || screen instanceof TrophyInspectScreen || screen instanceof CoinGameScreen || screen instanceof TrickScreen || screen instanceof TrickCompanionScreen)) return;
+                || screen instanceof TrophyComparisonScreen || screen instanceof TrophyInspectScreen || screen instanceof CoinGameScreen || screen instanceof TrickScreen || screen instanceof TrickCompanionScreen || screen instanceof BuildScreen)) return;
         var focused = screen.getFocused();
         if (focused instanceof net.minecraft.client.gui.components.EditBox
                 || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextFieldWidget

@@ -73,6 +73,9 @@ public final class MasteryScreen extends JournalScreen {
         addRenderableWidget(new InkButton(x + w - 28, y + 6, 16, 16, Component.literal("×"), () -> minecraft.setScreen(parent)));
         trophiesTab = addRenderableWidget(new InkButton(x + 12, y + 30, 72, 18, Component.translatable("mastery.tab.trophies"), () -> selectTab(false)));
         achievementsTab = addRenderableWidget(new InkButton(x + 88, y + 30, 104, 18, Component.translatable("mastery.tab.achievements"), () -> selectTab(true)));
+        var build = addRenderableWidget(new InkButton(x + 196, y + 30, 104, 18, Component.translatable("mastery.build.title"),
+                () -> BuildClient.request(BuildAction.Action.OPEN, board() ? "" : selected, 0)));
+        build.visible = own();
         filters.clear();
         int[] widths = {46, 72, 85, 69}; int tx = x + 12;
         for (Filter value : Filter.values()) {

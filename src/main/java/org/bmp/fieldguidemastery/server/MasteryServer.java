@@ -52,6 +52,7 @@ public final class MasteryServer {
         TrickServer.stop();
         if (store != null) store.saveAll();
         store = null; RESEARCH.clear(); REQUESTS.clear(); SHARES.clear(); PENDING_JOINS.clear();
+        BuildServer.clear();
         DYING.clear(); GuideCatalog.clear(); permittedUnlock = null; permittedPlayer = null; tick = 0;
         collectionMedals = List.of(); collectionGoals = Map.of(); collectionCatalog = Map.of(); COLLECTION_COUNTS.clear();
     }
@@ -63,6 +64,7 @@ public final class MasteryServer {
         UUID id = player.getUUID(); RESEARCH.remove(id); REQUESTS.remove(id); SHARES.remove(id);
         COLLECTION_COUNTS.remove(id);
         PENDING_JOINS.remove(id); if (store != null) store.unload(id);
+        BuildServer.leave(player);
     }
     public static void tick(MinecraftServer server) {
         if (store == null) return;
@@ -82,12 +84,12 @@ public final class MasteryServer {
             for (var goal : collectionMedals) goals.put(ResourceLocation.parse(goal.id()), goal);
             collectionGoals = Map.copyOf(goals); COLLECTION_COUNTS.clear();
             rebuild = false;
-            for (ServerPlayer p : server.getPlayerList().getPlayers()) { refreshCollection(p, false); sync(p, p, false, ""); }
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) { refreshCollection(p, false); sync(p, p, false, ""); BuildServer.refresh(p); }
         }
         for (UUID id : Set.copyOf(PENDING_JOINS)) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p != null && FieldGuideProgressManager.getInstance().getProgress(p) != null) {
-                importExisting(p); COLLECTION_COUNTS.remove(id); refreshCollection(p, false); sync(p, p, false, ""); PENDING_JOINS.remove(id);
+                importExisting(p); COLLECTION_COUNTS.remove(id); refreshCollection(p, false); sync(p, p, false, ""); BuildServer.refresh(p); PENDING_JOINS.remove(id);
             }
         }
         for (var e : Map.copyOf(RESEARCH).entrySet()) {
@@ -97,8 +99,13 @@ public final class MasteryServer {
             else if (tick % 20 == 0) syncOne(p, e.getValue().entry());
         }
         if (tick % 200 == 0) store.saveAll();
+        BuildServer.tick(server);
     }
     private static PlayerProgress data(ServerPlayer player) { return store.get(player.getUUID()); }
+    static PlayerProgress buildData(ServerPlayer player) { return store == null ? null : data(player); }
+    static boolean buildWritable(ServerPlayer player) { return store != null && store.writable(player.getUUID()); }
+    static boolean saveBuild(ServerPlayer player) { store.changed(player.getUUID()); return store.save(player.getUUID()); }
+    static int levels() { return thresholds.length + 1; }
     public static EntryProgress progress(ServerPlayer player, ResourceLocation id) {
         return store == null ? null : data(player).entries.get(id.toString());
     }
@@ -441,6 +448,7 @@ public final class MasteryServer {
     }
     private static void changed(ServerPlayer player, ResourceLocation id) {
         store.changed(player.getUUID()); syncOne(player, id); refreshCollection(player, true);
+        BuildServer.refresh(player);
     }
     private static void syncOne(ServerPlayer player, ResourceLocation id) {
         EntryProgress p = progress(player, id);

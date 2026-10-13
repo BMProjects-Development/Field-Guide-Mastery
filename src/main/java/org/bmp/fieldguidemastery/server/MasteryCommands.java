@@ -13,6 +13,9 @@ import java.util.UUID;
 public final class MasteryCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("mastery")
+            .then(Commands.literal("build").executes(c -> {
+                BuildServer.action(c.getSource().getPlayerOrException(), new org.bmp.fieldguidemastery.network.BuildAction(org.bmp.fieldguidemastery.network.BuildAction.Action.OPEN, "", 0)); return 1;
+            }))
             .then(Commands.literal("tricks").then(Commands.argument("challenge", StringArgumentType.word()).executes(c -> {
                 try { TrickServer.open(c.getSource().getPlayerOrException(), UUID.fromString(StringArgumentType.getString(c,"challenge"))); }
                 catch(IllegalArgumentException e) { c.getSource().sendFailure(Component.translatable("mastery.tricks.expired")); }

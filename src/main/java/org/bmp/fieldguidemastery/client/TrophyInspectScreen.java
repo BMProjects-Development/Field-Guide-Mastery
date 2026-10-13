@@ -53,6 +53,11 @@ public final class TrophyInspectScreen extends JournalScreen {
         toys.selected=actions;
         var help=addRenderableWidget(new InkButton(x+12,y+h-26,22,18,Component.literal("?"),()->{}));
         help.setTooltip(Tooltip.create(Component.translatable("mastery.inspect.controls").append("\n").append(Component.translatable("mastery.inspect.touch"))));
+        if (!locked && ownerName.equals(TrophyMedal.localOwnerName()) && minecraft.player != null
+                && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id())) {
+            addRenderableWidget(new InkButton(x + detailX, y + h - 26, detailW, 18, Component.translatable("mastery.build.title"),
+                    () -> BuildClient.request(org.bmp.fieldguidemastery.network.BuildAction.Action.OPEN, entry.id(), 0)));
+        }
         if(!actions) return;
         var tricks=addRenderableWidget(new InkButton(x+detailX,y+155,detailW,18,Component.translatable("mastery.tricks.title"),()->minecraft.setScreen(new TrickScreen(this,entry))));
         tricks.active=!locked && minecraft.player!=null && MasteryClient.entries(minecraft.player.getUUID()).containsKey(entry.id());
