@@ -8,7 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import org.bmp.fieldguidemastery.network.*;
 import org.bmp.fieldguidemastery.progress.*;
-import org.joml.Quaternionf;
 import java.util.*;
 
 /** Dressing room: equipment and build stats. Rewards belong to individual medals. */
@@ -197,11 +196,9 @@ public final class BuildScreen extends JournalScreen {
             }
             // Rotate the preview frame, not the entity's oppositely signed body yaw.
             p.yBodyRot = 180; p.setYRot(180 - motion.lookY()); p.yHeadRot = p.yHeadRotO = p.getYRot(); p.setXRot(-motion.lookX());
-            var rotation = new Quaternionf().rotateZ((float)Math.PI).rotateX((float)Math.toRadians(motion.pitch()))
-                    .rotateY((float)Math.toRadians(motion.yaw()));
             float scale = 52 * motion.zoom();
-            float floor = y + 97 + (motion.focusHeight() + animation.lowering()) * scale + motion.panY();
-            CharacterPreviewRenderer.draw(g, p, x + 91 + motion.panX(), floor, scale, rotation, animation);
+            var transform=motion.transform(x+91+motion.panX(),y+97+motion.panY(),scale,motion.focusHeight()+animation.lowering());
+            CharacterPreviewRenderer.draw(g, p, transform, animation);
             effects.render(g);
         } finally {
             p.yBodyRot = body; p.yHeadRot = head; p.yHeadRotO = oldHead; p.setYRot(yaw); p.setXRot(pitch); endJournalScissor(g);

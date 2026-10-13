@@ -1,5 +1,7 @@
 package org.bmp.fieldguidemastery.client;
 
+import org.joml.Matrix4f;
+
 /** Camera inertia and framing are independent from medal toy physics. */
 public final class CharacterView {
     public static final float MIN_ZOOM=.65f, MAX_ZOOM=3.5f;
@@ -24,6 +26,12 @@ public final class CharacterView {
     public float yaw() { return yaw; } public float pitch() { return pitch; } public float zoom() { return zoom; }
     public float panX() { return panX; } public float panY() { return panY; }
     public float lookX() { return lookX; } public float lookY() { return lookY; } public float turnSpeed() { return turnSpeed; }
+    /** Orbit the inspected anatomy, keeping the entire depth volume in front of the journal. */
+    public Matrix4f transform(float cx,float cy,float scale,float focus) {
+        return new Matrix4f().translation(cx,cy,500).scale(scale,scale,-scale)
+                .rotateZ((float)Math.PI).rotateX((float)Math.toRadians(pitch)).rotateY((float)Math.toRadians(yaw))
+                .translate(0,-focus,0);
+    }
     /** Full body at normal scale; gradual head/shoulder framing at close range. */
     public float focusHeight() { float t=Math.clamp((zoom-1)/2.5f,0,1);t=t*t*(3-2*t);return .86f+t*.78f; }
 }

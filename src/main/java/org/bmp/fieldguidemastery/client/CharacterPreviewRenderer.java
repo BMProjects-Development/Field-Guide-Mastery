@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.entity.layers.*;
 import net.minecraft.client.resources.PlayerSkin;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import org.joml.Quaternionf;
+import org.joml.Matrix4f;
 import java.util.*;
 
 /** Own renderer/model instances: menu animation never changes the world's player model. */
@@ -27,12 +27,12 @@ public final class CharacterPreviewRenderer extends PlayerRenderer {
     public static void register(EntityRenderersEvent.AddLayers event) {
         RENDERERS.clear();for(PlayerSkin.Model skin:PlayerSkin.Model.values()) RENDERERS.put(skin,new CharacterPreviewRenderer(event.getContext(),skin==PlayerSkin.Model.SLIM));
     }
-    public static void draw(GuiGraphics g,AbstractClientPlayer player,float cx,float floor,float scale,Quaternionf rotation,CharacterAnimation.Frame frame) {
+    public static void draw(GuiGraphics g,AbstractClientPlayer player,Matrix4f transform,CharacterAnimation.Frame frame) {
         var renderer=RENDERERS.get(player.getSkin().model()); if(renderer==null) return;
         renderer.rig.frame(frame);g.pose().pushPose();
         try {
-            float normalized=scale/player.getScale();
-            g.pose().translate(cx,floor,50);g.pose().scale(normalized,normalized,-normalized);g.pose().mulPose(rotation);
+            g.pose().mulPose(transform);
+            float inverse=1/player.getScale();g.pose().scale(inverse,inverse,inverse);
             Lighting.setupForEntityInInventory();
             RenderSystem.runAsFancy(()->renderer.render(player,0,1,g.pose(),g.bufferSource(),15728880));g.flush();
         } finally { g.pose().popPose();Lighting.setupFor3DItems(); }

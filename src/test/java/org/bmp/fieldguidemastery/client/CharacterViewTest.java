@@ -24,4 +24,19 @@ class CharacterViewTest {
         for(int i=0;i<240;i++) view.advance(1f/60,0,0,false);
         assertEquals(0,view.lookX(),.001);assertEquals(0,view.lookY(),.001);
     }
+    @Test void extremeTiltsOrbitTheFocusAndNeverGoBehindTheJournalBackground() {
+        for(float tilt:new float[]{-35,0,35})for(float turn:new float[]{0,90,180,270}) {
+            var view=new CharacterView();view.grab();view.drag((turn+12)/.6f,-tilt/.4f,.05f);
+            for(float zoom:new float[]{.65f,1,3.5f}) {
+                float focus=zoom<2?.86f:1.64f;
+                var transform=view.transform(91,97,52*zoom,focus);
+                var anchor=transform.transformPosition(new org.joml.Vector3f(0,focus,0));
+                assertEquals(91,anchor.x,.001);assertEquals(97,anchor.y,.001);
+                for(float x:new float[]{-.8f,.8f})for(float y:new float[]{0,2.1f})for(float z:new float[]{-.6f,.6f}) {
+                    var corner=transform.transformPosition(new org.joml.Vector3f(x,y,z));
+                    assertTrue(corner.z>0 && corner.z<1000,"Avatar was obscured by GUI depth at tilt "+tilt);
+                }
+            }
+        }
+    }
 }
