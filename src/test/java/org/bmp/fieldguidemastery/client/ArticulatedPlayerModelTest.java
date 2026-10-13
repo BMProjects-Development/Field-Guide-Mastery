@@ -28,7 +28,7 @@ class ArticulatedPlayerModelTest {
         assertEquals(-.22f,armor.rightLeg.getChild("lower").getChild("tip").xRot);
         assertNotSame(model.leftArm.getChild("lower"),armor.leftArm.getChild("lower"));
     }
-    @Test void supportingFootStaysOnTheSameFloorThroughoutRiseAndIdle() {
+    @Test void supportingFootStaysOnTheSameFloorThroughoutArrivalAndIdle() {
         var model=new ArticulatedPlayerModel(false);
         for(int i=0;i<500;i++) {
             var frame=CharacterAnimation.sample(i/60f,-1,0);model.frame(frame);model.applyFrame();

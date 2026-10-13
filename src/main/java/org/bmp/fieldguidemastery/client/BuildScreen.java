@@ -27,7 +27,7 @@ public final class BuildScreen extends JournalScreen {
     private long frame, dragTime, revision = -1, catalogRevision = -1, tap, lastClick;
     private int lastCombat = -1;
     private EditBox search;
-    private InkButton previous, next, filter, equip, inspect, remove, clearTitle, clearPrefix;
+    private InkButton previous, next, filter, equip, inspect, remove, clearTitle, clearPrefix, rack;
     private List<EntryView> visible = List.of();
     public BuildScreen(Screen parent, String selected) {
         super(Component.translatable("mastery.build.title")); this.parent = parent; this.selected = selected;
@@ -39,6 +39,8 @@ public final class BuildScreen extends JournalScreen {
     @Override protected void init() {
         prepareJournal(); x = (width - JOURNAL_WIDTH) / 2; y = (height - JOURNAL_HEIGHT) / 2;
         frame = System.nanoTime(); arrival = 0; reaction = -1; cancelGesture();
+        rack=addRenderableWidget(new InkButton(x+104,y+7,66,18,Component.translatable("mastery.rack.open"),
+                ()->minecraft.setScreen(new MedalRackScreen(this))));
         addRenderableWidget(new InkButton(x + 312, y + 6, 16, 16, Component.literal("×"), this::onClose));
         addRenderableWidget(new InkButton(x + 286, y + 6, 22, 16, Component.literal("?"),
                 () -> minecraft.setScreen(new MasteryHelpScreen(this, selected()))));
@@ -115,6 +117,7 @@ public final class BuildScreen extends JournalScreen {
         clearTitle.visible = clearPrefix.visible = tab == Tab.BONUSES;
         clearTitle.active = BuildClient.state() != null && !BuildClient.state().title().isEmpty();
         clearPrefix.active = BuildClient.state() != null && !BuildClient.state().prefix().isEmpty();
+        rack.active=BuildClient.state()!=null && BuildClient.state().equipped().stream().map(BuildClient::entry).anyMatch(Objects::nonNull);
     }
     private void equip(EntryView v, int target) {
         if (v == null || v.tier() < 1 || BuildClient.combatSeconds() > 0) return;
@@ -143,9 +146,10 @@ public final class BuildScreen extends JournalScreen {
         motion.advance(seconds, (mx - x - 91) / 65f, (my - y - 96) / 75f, canvas(mx, my) && !turning && !panning);
         effects.advance(seconds);
         MasteryUi.panel(g, x, y, 340, 240);
-        Component heading = Math.abs(motion.zoom() - 1) > .05f ? title.copy().append(" · " + String.format(Locale.ROOT,"%.1f×",motion.zoom())) : title;
-        MasteryUi.text(g, heading, x + 12, y + 10, 160, MasteryUi.INK);
-        MasteryUi.text(g, Component.translatable("mastery.build.slot", slot + 1), x + 180, y + 10, 100, MasteryUi.MUTED);
+        MasteryUi.text(g, title, x + 12, y + 10, 86, MasteryUi.INK);
+        Component slotLabel=Component.translatable("mastery.build.slot",slot+1);
+        if(Math.abs(motion.zoom()-1)>.05f)slotLabel=slotLabel.copy().append(" · "+String.format(Locale.ROOT,"%.1f×",motion.zoom()));
+        MasteryUi.text(g,slotLabel,x+180,y+10,100,MasteryUi.MUTED);
         MasteryUi.displayCase(g, x + 12, y + 32, 158, 171); MasteryUi.card(g, x + 177, y + 53, 154, 150);
         renderPlayer(g);
         g.fill(x + 17, y + 159, x + 165, y + 173, 0xFF302D29);

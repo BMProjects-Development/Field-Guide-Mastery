@@ -17,13 +17,16 @@ import java.util.*;
 /** A tailored ribbon rack with small metal insignia; no trophy miniatures or hit targets. */
 public final class PlayerMedalLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     private final MedalSuspension suspension=new MedalSuspension();
+    private MedalRackInteraction interaction;
+    void interaction(MedalRackInteraction value) {interaction=value;}
     public PlayerMedalLayer(PlayerRenderer renderer) { super(renderer); }
     @Override public void render(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,
                                  float swing,float amount,float partial,float age,float yaw,float pitch) {
         if(BuildClient.state()==null) return;
         List<EntryView> medals=BuildClient.state().equipped().stream().map(BuildClient::entry).filter(Objects::nonNull).filter(v->v.tier()>0).toList();
         if(medals.isEmpty()) return;
-        if(getParentModel() instanceof ArticulatedPlayerModel rig)suspension.advance(rig.frame());
+        var motion=interaction==null?suspension:interaction.suspension;
+        if(getParentModel() instanceof ArticulatedPlayerModel rig)motion.advance(rig.frame());
         pose.pushPose();
         try {
             getParentModel().body.translateAndRotate(pose);
@@ -56,25 +59,26 @@ public final class PlayerMedalLayer extends RenderLayer<AbstractClientPlayer, Pl
                 pose.pushPose();
                 try {
                 pose.translate(x+.0295f,y+.027f,z-.012f);
-                pose.mulPose(new Quaternionf().rotateZ(suspension.roll(i)).rotateX(suspension.pitch(i)));
+                pose.mulPose(new Quaternionf().rotateZ(motion.roll(i)).rotateX(motion.pitch(i)));
+                if(interaction!=null)interaction.register(i,medal.id(),pose.last().pose());
                 ring(pose,out,0,.004f,.004f,.0025f,0,metal);
                 float cx=0,cy=.023f;
                 medallion(pose,out,cx,cy,.0195f,-.001f,metal,ribbon);
-                if(medal.boss()) star(pose,out,cx,cy,.0105f,-.0065f,metal);
+                if(medal.boss()) star(pose,out,cx,cy,.0105f,-.010f,metal);
                 else if(medal.plant() && medal.milestone()==null) {
-                    box(pose,out,cx-.001f,cy-.007f,.002f,.015f,-.0065f,.001f,metal);
-                    diamond(pose,out,cx-.003f,cy-.002f,.005f,.0035f,-.008f,metal);
-                    diamond(pose,out,cx+.003f,cy+.003f,.005f,.0035f,-.008f,metal);
+                    box(pose,out,cx-.001f,cy-.007f,.002f,.015f,-.009f,.001f,metal);
+                    diamond(pose,out,cx-.003f,cy-.002f,.005f,.0035f,-.011f,metal);
+                    diamond(pose,out,cx+.003f,cy+.003f,.005f,.0035f,-.011f,metal);
                 } else if(medal.milestone()!=null) {
-                    diamond(pose,out,cx,cy,.007f,.009f,-.0065f,metal);
-                    disc(pose,out,cx,cy,.0028f,-.008f,6,shade(ribbon,1.5f));
+                    diamond(pose,out,cx,cy,.007f,.009f,-.010f,metal);
+                    disc(pose,out,cx,cy,.0028f,-.011f,6,shade(ribbon,1.5f));
                 } else if(monster(medal)) {
                     for(int blade:new int[]{-1,1}) {
-                        quad(pose,out,metal,-.008f,cy-.007f*blade,-.007f,-.006f,cy-.009f*blade,-.007f,.008f,cy+.007f*blade,-.007f,.006f,cy+.009f*blade,-.007f);
+                        quad(pose,out,metal,-.008f,cy-.007f*blade,-.010f,-.006f,cy-.009f*blade,-.010f,.008f,cy+.007f*blade,-.010f,.006f,cy+.009f*blade,-.010f);
                     }
                 } else {
-                    disc(pose,out,0,cy+.003f,.005f,-.007f,8,metal);
-                    for(int toe=-1;toe<=1;toe++)disc(pose,out,toe*.006f,cy-.005f-Math.abs(toe)*-.002f,.0025f,-.007f,8,metal);
+                    disc(pose,out,0,cy+.003f,.005f,-.010f,8,metal);
+                    for(int toe=-1;toe<=1;toe++)disc(pose,out,toe*.006f,cy-.005f-Math.abs(toe)*-.002f,.0025f,-.010f,8,metal);
                 }
                 } finally {pose.popPose();}
             }
