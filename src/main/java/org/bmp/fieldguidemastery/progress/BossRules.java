@@ -14,7 +14,7 @@ public final class BossRules {
         if (!progress.researched()) return 0;
         int tier = 0;
         while (tier < levels && progress.actions >= required(tier + 1)) tier++;
-        return tier;
+        return Math.max(tier, progress.earnedTier);
     }
     private BossRules() {}
 }

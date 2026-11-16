@@ -28,7 +28,7 @@ public record MasteryCatalog(boolean reset, boolean complete, TrophyRules rules,
         int practice = b.readVarInt(), n = size(b, 4096);
         List<Integer> thresholds = new ArrayList<>(n);
         for (int i = 0; i < n; i++) thresholds.add(b.readVarInt());
-        TrophyRules rules = new TrophyRules(practice, thresholds, b.readDouble(), b.readDouble());
+        TrophyRules rules = new TrophyRules(practice, thresholds, b.readDouble(), b.readDouble(), b.readDouble(), b.readVarInt(), b.readBoolean());
         List<CategoryView> categories = new ArrayList<>();
         for (int i = 0, count = size(b, 4096); i < count; i++) categories.add(new CategoryView(b.readUtf(256), b.readUtf(256), b.readVarInt(), b.readUtf(256)));
         List<TrophyDefinition> entries = new ArrayList<>();
@@ -45,6 +45,7 @@ public record MasteryCatalog(boolean reset, boolean complete, TrophyRules rules,
         b.writeBoolean(reset); b.writeBoolean(complete); b.writeVarInt(rules.practice());
         b.writeVarInt(rules.thresholds().size()); rules.thresholds().forEach(b::writeVarInt);
         b.writeDouble(rules.attackCap()); b.writeDouble(rules.defenceCap());
+        b.writeDouble(rules.harvestCap()); b.writeVarInt(rules.researchSeconds()); b.writeBoolean(rules.bonuses());
         b.writeVarInt(categories.size());
         for (var c : categories) { b.writeUtf(c.id(), 256); b.writeUtf(c.nameKey(), 256); b.writeVarInt(c.order()); b.writeUtf(c.icon(), 256); }
         b.writeVarInt(entries.size());

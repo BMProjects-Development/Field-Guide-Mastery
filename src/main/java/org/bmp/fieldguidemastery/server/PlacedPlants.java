@@ -34,6 +34,14 @@ public final class PlacedPlants extends SavedData {
         if (positions.computeIfAbsent(level.dimension().location().toString(), k -> new HashSet<>()).add(pos.asLong()))
             setDirty();
     }
+    public void remove(ServerLevel level, BlockPos pos) {
+        String dimension = level.dimension().location().toString();
+        var set = positions.get(dimension);
+        if (set != null && set.remove(pos.asLong())) {
+            if (set.isEmpty()) positions.remove(dimension);
+            setDirty();
+        }
+    }
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag worlds = new CompoundTag();
         positions.forEach((key, values) -> worlds.putLongArray(key, values.stream().mapToLong(Long::longValue).toArray()));

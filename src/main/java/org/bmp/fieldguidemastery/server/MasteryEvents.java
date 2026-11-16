@@ -1,100 +1,132 @@
 package org.bmp.fieldguidemastery.server;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.CropBlock;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.*;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.*;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 public final class MasteryEvents {
-    private record Harvest(ServerPlayer player, net.minecraft.server.level.ServerLevel level,
-                           net.minecraft.core.BlockPos position, net.minecraft.world.level.block.state.BlockState state) {}
-    private static final List<Harvest> HARVESTS = new ArrayList<>();
+    private record Pending(ServerPlayer player, Object target, String action, BooleanSupplier success) {}
+    private static final Map<String, Pending> PENDING = new LinkedHashMap<>();
+    private static final Map<LivingEntity, Boolean> DEATHS = new WeakHashMap<>();
+    private static final class Death {
+        final ServerPlayer player;
+        int age;
+        Death(ServerPlayer player) { this.player = player; }
+    }
+    private static final Map<LivingEntity, Death> PENDING_DEATHS = new IdentityHashMap<>();
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void started(ServerStartedEvent e) { MasteryServer.start(e.getServer()); HARVESTS.clear(); }
-    @SubscribeEvent public static void stopping(ServerStoppingEvent e) { MasteryServer.stop(); HARVESTS.clear(); }
+    public static void started(ServerStartedEvent e) { MasteryServer.start(e.getServer()); PENDING.clear(); DEATHS.clear(); PENDING_DEATHS.clear(); }
+    @SubscribeEvent public static void stopping(ServerStoppingEvent e) { MasteryServer.stop(); PENDING.clear(); DEATHS.clear(); PENDING_DEATHS.clear(); }
     @SubscribeEvent public static void tick(ServerTickEvent.Post e) {
-        for (Harvest harvest : List.copyOf(HARVESTS)) {
-            if (!harvest.player().hasDisconnected() && harvest.level().hasChunkAt(harvest.position())
-                    && !harvest.level().getBlockState(harvest.position()).equals(harvest.state())) {
-                MasteryServer.practice(harvest.player(), harvest.state().getBlock());
-            }
+        for (var iterator = PENDING_DEATHS.entrySet().iterator(); iterator.hasNext();) {
+            var death = iterator.next(); var entity = death.getKey(); var candidate = death.getValue();
+            if (entity.deathTime > 0 || entity.isRemoved() && entity.getRemovalReason() == Entity.RemovalReason.KILLED) {
+                if (!candidate.player.hasDisconnected()) MasteryServer.practice(candidate.player, entity.getType(), "kill");
+                DEATHS.put(entity, true); iterator.remove();
+            } else if (++candidate.age >= 3) iterator.remove();
         }
-        HARVESTS.clear(); MasteryServer.tick(e.getServer());
+        for (var pending : PENDING.values()) if (!pending.player().hasDisconnected() && pending.success().getAsBoolean())
+            MasteryServer.practice(pending.player(), pending.target(), pending.action());
+        PENDING.clear(); MasteryServer.tick(e.getServer());
     }
     @SubscribeEvent public static void join(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) MasteryServer.join(player);
+        if (e.getEntity() instanceof ServerPlayer p) MasteryServer.join(p);
     }
     @SubscribeEvent public static void leave(PlayerEvent.PlayerLoggedOutEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) MasteryServer.leave(player);
+        if (e.getEntity() instanceof ServerPlayer p) MasteryServer.leave(p);
     }
     @SubscribeEvent public static void clone(PlayerEvent.Clone e) {
-        if (e.getEntity() instanceof ServerPlayer player) MasteryServer.join(player);
+        if (e.getEntity() instanceof ServerPlayer p) MasteryServer.join(p);
+    }
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) MasteryServer.cancel(p);
     }
     @SubscribeEvent public static void reload(OnDatapackSyncEvent e) { if (e.getPlayer() == null) MasteryServer.reload(); }
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) { MasteryCommands.register(e.getDispatcher()); }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void death(LivingDeathEvent e) {
-        if (!e.getEntity().level().isClientSide()) MasteryServer.pendingDeath(e.getEntity());
+        var entity = e.getEntity();
+        if (entity.level().isClientSide() || DEATHS.containsKey(entity)) return;
+        if (entity.getKillCredit() instanceof ServerPlayer p) {
+            PENDING_DEATHS.putIfAbsent(entity, new Death(p));
+        }
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void damage(LivingIncomingDamageEvent e) {
-        Entity source = e.getSource().getEntity();
         if (e.getAmount() <= 0) return;
-        if (source instanceof ServerPlayer player) BuildServer.combat(player);
-        if (e.getEntity() instanceof ServerPlayer player) BuildServer.combat(player);
+        Entity source = e.getSource().getEntity();
         double multiplier = 1;
-        if (source instanceof ServerPlayer player && !(e.getEntity() instanceof ServerPlayer))
-            multiplier += Math.min(.20, MasteryServer.bonus(player, e.getEntity(), false)
-                    + BuildServer.bonus(player, org.bmp.fieldguidemastery.progress.BuildRules.Stat.DAMAGE)
-                    + BuildServer.affinity(player, com.evandev.fieldguide.entry.EntryResolver.getEntryId(e.getEntity().getType()).toString()));
-        if (e.getEntity() instanceof ServerPlayer player && source != null && !(source instanceof ServerPlayer))
-            multiplier *= 1 - Math.min(.15, MasteryServer.bonus(player, source, true)
-                    + BuildServer.bonus(player, org.bmp.fieldguidemastery.progress.BuildRules.Stat.DEFENCE)
-                    + BuildServer.affinity(player, com.evandev.fieldguide.entry.EntryResolver.getEntryId(source.getType()).toString()));
+        if (source instanceof ServerPlayer p && !(e.getEntity() instanceof net.minecraft.world.entity.player.Player))
+            multiplier += MasteryServer.bonus(p, e.getEntity(), false);
+        if (e.getEntity() instanceof ServerPlayer p && source != null && !(source instanceof net.minecraft.world.entity.player.Player))
+            multiplier *= 1 - MasteryServer.bonus(p, source, true);
         if (multiplier != 1) e.setAmount((float) (e.getAmount() * multiplier));
     }
-    @SubscribeEvent public static void experience(net.neoforged.neoforge.event.entity.player.PlayerXpEvent.PickupXp e) {
-        if (e.getEntity() instanceof ServerPlayer player) {
-            double extra = e.getOrb().getValue() * BuildServer.bonus(player, org.bmp.fieldguidemastery.progress.BuildRules.Stat.EXPERIENCE);
-            int amount = (int)extra + (player.getRandom().nextDouble() < extra % 1 ? 1 : 0);
-            if (amount > 0) player.giveExperiencePoints(amount);
-        }
-    }
     @SubscribeEvent public static void breakSpeed(PlayerEvent.BreakSpeed e) {
-        if (e.getEntity() instanceof ServerPlayer player) e.setNewSpeed((float)(e.getNewSpeed() * BuildServer.harvestMultiplier(player,
-                com.evandev.fieldguide.entry.EntryResolver.getEntryId(e.getState().getBlock()).toString())));
-    }
-    @SubscribeEvent public static void name(PlayerEvent.NameFormat e) {
-        if (e.getEntity() instanceof ServerPlayer player) e.setDisplayname(BuildServer.name(player, e.getDisplayname()));
-    }
-    @SubscribeEvent public static void tabName(PlayerEvent.TabListNameFormat e) {
-        if (e.getEntity() instanceof ServerPlayer player) e.setDisplayName(BuildServer.name(player,
-                e.getDisplayName() == null ? net.minecraft.network.chat.Component.literal(player.getGameProfile().getName()) : e.getDisplayName()));
+        if (e.getEntity() instanceof ServerPlayer p) e.setNewSpeed((float) (e.getNewSpeed() * (1 + MasteryServer.harvestBonus(p, e.getState().getBlock()))));
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void harvest(BlockEvent.BreakEvent e) {
-        if (!(e.getPlayer() instanceof ServerPlayer player) || player.isCreative() || player.isSpectator()) return;
+        if (!(e.getPlayer() instanceof ServerPlayer p) || p.isCreative() || p.isSpectator()) return;
         if (e.getState().getBlock() instanceof CropBlock crop && !crop.isMaxAge(e.getState())) return;
-        if (PlacedPlants.get(player.serverLevel()).contains(player.serverLevel(), e.getPos())) return;
-        HARVESTS.add(new Harvest(player, player.serverLevel(), e.getPos().immutable(), e.getState()));
+        var level = p.serverLevel(); var pos = e.getPos().immutable(); var state = e.getState();
+        boolean placed = PlacedPlants.get(level).contains(level, pos);
+        PENDING.put("harvest/" + level.dimension().location() + "/" + pos.asLong(), new Pending(p, state.getBlock(), "harvest", () -> {
+            boolean broken = level.hasChunkAt(pos) && !level.getBlockState(pos).equals(state);
+            if (broken) PlacedPlants.get(level).remove(level, pos);
+            return broken && !placed;
+        }));
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void placed(BlockEvent.EntityPlaceEvent e) {
-        if (e.getEntity() instanceof ServerPlayer player) {
-            // Growth-state crops can be farmed normally; reusable placed flowers cannot.
-            if (!(e.getPlacedBlock().getBlock() instanceof CropBlock))
-                PlacedPlants.get(player.serverLevel()).add(player.serverLevel(), e.getPos());
-        }
+        if (e.getEntity() instanceof ServerPlayer p && !(e.getPlacedBlock().getBlock() instanceof CropBlock))
+            PlacedPlants.get(p.serverLevel()).add(p.serverLevel(), e.getPos());
     }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void breed(BabyEntitySpawnEvent e) {
+        if (!(e.getCausedByPlayer() instanceof ServerPlayer p) || e.getChild() == null) return;
+        var child = e.getChild(); var level = p.serverLevel();
+        PENDING.put("breed/" + child.getUUID(), new Pending(p, e.getParentA().getType(), "breed",
+                () -> level.getEntity(child.getUUID()) == child && child.isAlive()));
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void tame(AnimalTameEvent e) {
+        if (!(e.getTamer() instanceof ServerPlayer p) || !(e.getAnimal() instanceof TamableAnimal animal)) return;
+        PENDING.put("tame/" + animal.getUUID(), new Pending(p, animal.getType(), "tame", () -> animal.isTame() && animal.isOwnedBy(p)));
+    }
+    @SubscribeEvent public static void trade(TradeWithVillagerEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) MasteryServer.practice(p, e.getAbstractVillager().getType(), "trade");
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void interact(PlayerInteractEvent.EntityInteract e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || p.isCreative() || p.isSpectator()) return;
+        var target = e.getTarget(); var held = p.getItemInHand(e.getHand());
+        if (target instanceof Sheep sheep && !sheep.isSheared() && held.is(Items.SHEARS)) {
+            PENDING.put("shear/" + target.getUUID(), new Pending(p, target.getType(), "shear", sheep::isSheared));
+        } else if (target instanceof net.minecraft.world.entity.animal.SnowGolem golem && golem.hasPumpkin() && held.is(Items.SHEARS)) {
+            PENDING.put("shear/" + target.getUUID(), new Pending(p, target.getType(), "shear", () -> !golem.hasPumpkin()));
+        } else if (target instanceof net.minecraft.world.entity.animal.IronGolem golem && held.is(Items.IRON_INGOT)) {
+            float health = golem.getHealth();
+            PENDING.put("repair/" + target.getUUID(), new Pending(p, target.getType(), "repair", () -> golem.isAlive() && golem.getHealth() > health));
+        } else if (target instanceof net.minecraft.world.entity.animal.Cow && !((AgeableMob) target).isBaby() && held.is(Items.BUCKET)) {
+            int milk = p.getInventory().countItem(Items.MILK_BUCKET);
+            PENDING.put("milk/" + target.getUUID(), new Pending(p, target.getType(), "milk", () -> p.getInventory().countItem(Items.MILK_BUCKET) > milk));
+        }
+        // Explicit pack overrides may opt a species into its own successful interaction.
+        // Generic interactions are deliberately not counted: cancelled/no-op clicks cannot grant progress.
+    }
+    private MasteryEvents() {}
 }

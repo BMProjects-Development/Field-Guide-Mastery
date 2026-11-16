@@ -3,27 +3,7 @@
   "minVersion": "0.8",
   "package": "org.bmp.fieldguidemastery.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
-    "ScanUnlockMixin",
-    "GuideProgressMixin",
-    "LivingEntityMixin"
-  ],
-  "client": [
-    "client.MobSoundAccessor",
-    "client.LivingSoundAccessor",
-    "client.ChatComponentMixin",
-    "client.AgeableModelAccessor",
-    "client.RabbitModelAccessor",
-    "client.EntryScreenHintsMixin",
-    "client.RaytracerMixin",
-    "client.ScanManagerMixin",
-    "client.EntryScreenAccessor",
-    "client.BookScreenMixin"
-  ],
-  "injectors": {
-    "defaultRequire": 1
-  },
-  "overwrites": {
-    "requireAnnotations": true
-  }
+  "mixins": ["GuideProgressMixin"],
+  "client": ["client.EntryScreenAccessor"],
+  "injectors": {"defaultRequire": 1}
 }

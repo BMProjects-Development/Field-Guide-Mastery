@@ -1,53 +1,64 @@
-# Field Guide: Mastery — guide
+# Field Guide: Mastery guide
 
-Press **M** for your collection. Select a trophy to see its progress, ranks and passive bonuses against that species. Research creatures and plants through Field Guide; bosses progress through confirmed victories. Collector medals are earned for distinct trophies of the required rank or higher, globally and by category.
+[Getting started](#getting-started) · [Mastery](#mastery) · [Collection](#collection) · [Configuration](#configuration) · [Existing worlds](#existing-worlds)
 
-## Rewards and builds
+## Getting started
 
-Open **Mastery** from the collection, or use `/mastery build`. Your character starts in a relaxed standing pose and gently settles their shoulders on opening. The pelvis, chest, shoulders and head follow with slight delays; elbows, knees, wrists and ankles bend independently, and the supporting foot stays grounded. The idle pose includes breathing and changes of support; standard armor follows these movements. The upper left chest carries stitched ribbons, fastenings and metal insignia with depth and bevels. The pendants sway gently during turns and gradually settle. **Ribbons** opens a close view of the chest: click a pendant to nudge it, drag to swing it, and release to keep its momentum. **Settle** stops the pendants. Right-click an insignia to inspect its medal; **Character** returns to Mastery. Playing with pendants does not change equipment. Full medal artwork remains in the six slots below the character. Select a slot, choose an earned medal, and press **Equip**. **Remove** clears that slot. Only one medal per species or collector series can be worn. Higher ranks and milestones from the same series compete for that slot.
+Install the addon and Field Guide on both client and server. Discover entries normally in Field Guide. Mastery preserves the original scanning, discovery requirements and categories.
 
-Left-drag any part of the model to rotate; right-drag to pan the camera. Scroll smoothly between **0.65× and 3.5×** and pan to inspect the face, chest or legs. Click for a reaction; double-click the model or press **Pose** to reset rotation, zoom and pan. The name and title sit in a separate strip below the viewing area. The ribbon rack on the body never intercepts clicks or accepts equipment drops. Right-click a medal **in a slot or in the list** to inspect it. The Medals tab supports search and an **All / Owned** filter. The Stats tab shows combined equipment bonuses. The separate **?** handbook contains the selected medal's traits, specialization, passive bonuses and rules; scroll with the mouse wheel or keyboard.
+Use the Mastery bookmark in the book, press **M**, or run `/mastery`. The progress label on a native creature or plant page opens its Mastery entry. A short explanation appears on first use.
 
-Double-click a list medal to equip it in a free slot, or replace the selected slot if all are occupied. Double-click a slot to remove its medal. Drag a medal from the list onto a slot to equip it. Drag between slots to swap medals atomically. Drag from a slot back to the list to remove it. Dragging an already worn medal from the list moves the existing medal instead of creating a duplicate.
+After discovery, practice with the species. Monsters use kills; plants use harvesting; peaceful creatures use breeding, taming, shearing, milking, trading or repairing golems. Only server-confirmed actions count. Repeated empty clicks do not grant progress. Creative and spectator players do not gain practice.
 
-Every medal has two build traits. Species trophies also grant extra damage and defence against their own species; plant trophies improve gathering their own plant within the shared mining cap. Power grows through rank IV and stays the same at ranks V–VII. Changing equipment requires 15 seconds without dealing or taking damage; this includes PvP and environmental damage received. The timer continues across a quick reconnect while the server runs.
+Three interactions normally prepare research. Hold the completion button for about eight seconds. Releasing it, moving away, closing the page or changing dimensions cancels confirmation. You can also focus the button with Tab and hold Space or Enter. Wait for the server's confirmation when it is under load.
 
-| Bonus | Maximum from mastery |
-| --- | --- |
-| Damage against mobs | +20% including passive species bonuses and specialization |
-| Health | +20% |
-| Movement speed | +15% |
-| Defence against mobs | 15% including passive species bonuses and specialization |
-| Mining speed | +25% |
-| Attack speed | +15% |
-| Luck | +2 |
-| Knockback resistance | 30% |
-| Experience from picked-up orbs | +25% |
+Player-placed plants cannot be repeatedly placed and broken to farm progress. Mature cultivated crops remain harvestable; breaking immature crops does not grant practice.
 
-Luck affects loot tables that explicitly use luck, such as fishing; it does not add drops to every mob. Passive trophy bonuses remain species-specific and require no equipment. Damage and defence bonuses do not apply to PvP. Other attributes still work normally.
+## Mastery
 
-## Claiming rewards
+Further interactions after research continue the same entry's count. The default thresholds are 10, 25, 50, 100, 250 and 500 actions. Server owners may adjust them.
 
-Open the individual medal's card or inspection, then choose **Rewards**. Rewards belong to the medal, separately from the dressing room. You can also open the selected rank's rewards from a trophy's Ranks page. Claim each earned rank separately. Previously earned trophies are eligible too. Ordinary trophies unlock their earlier rewards in order. Each collector medal grants only its own rank's reward once; it does not also grant lower ranks. Make room in the inventory before claiming.
+Bosses retain their separate thresholds: 3, 5, 10, 25, 50, 100 and 250 victories. The first victory discovers the entry through Field Guide and prepares research; the first trophy requires three victories and completed research.
 
-With the default seven ranks:
+Bonuses are automatic and specific to the corresponding species or plant. Level I grants no extra power. Later levels gradually reach the default caps of 5% attack, 4% defence or 5% harvest speed. Harvest mastery changes speed, not drop quantities.
 
-| Rank | Ordinary reward |
-| --- | --- |
-| I | 12 XP and 2 copper ingots |
-| II | 24 XP and 4 bread |
-| III | 40 XP and 2 iron ingots |
-| IV | 60 XP and 1 gold ingot |
-| V | Species or collection title |
-| VI | Species or collection prefix |
-| VII | Legendary title |
+No equipment slots, manual abilities or reward items are required. Previously earned levels are retained when thresholds increase.
 
-Plant trophies give 3/6/9/12 bone meal instead of the ordinary items. Boss trophies give 1/2/3/4 emeralds. Collector medals double the listed XP. With custom rank counts, up to four early ranks grant materials and the remaining ranks grant cosmetics.
+## Collection
 
-After claiming a cosmetic, click its reward row to apply it. Titles and prefixes appear in server chat display names and the player list. You can wear one title and one prefix, independently of the six medal slots; **Title × / Prefix ×** on the Stats tab clears them. Removing cosmetics does not revoke their unlocks.
+The left page contains search, a cycling filter and paged entries. Bookmarks use Field Guide's categories and have their own pagination. Filters show all entries, unlocked trophies or ongoing research.
 
-## Inspection and games
+The right page shows the selected object, status, level and progress. Hover briefly over an entry or its details for exact requirements, the next level and passive bonuses. Undiscovered names and appearances remain hidden. Field Guide's category and search visibility settings are respected.
 
-Open a trophy's inspection to rotate and examine its medal. The Actions tab contains medal tricks and coin toss. Tricks reward cosmetic trails based on records; these mini-game effects are independent of character build bonuses. Collector medals and removed catalog entries do not recursively count toward collection goals.
+Collection milestones retain the existing achievements for researching multiple species, globally and per category. They are virtual achievements without equipment or currencies. Already earned milestones remain available when the pack catalog changes.
 
-Progress, claimed rewards, equipment and cosmetics are stored per player in the world. Changed modpacks can hide medals that no longer exist; saved rewards remain in the progress file. Unavailable medals stop contributing to the active build.
+**Share** publishes a plain text trophy card in chat with a short cooldown. You can also use `/mastery share entity:minecraft/zombie`. There are no comparisons, contests or trading systems.
+
+## Configuration
+
+The world's `serverconfig/fieldguidemastery-server.toml` controls progression:
+
+- `practiceActions`, `researchSeconds`, `trophyThresholds`: requirements and confirmation duration;
+- `bonuses`: enable passive rewards;
+- `damageCap`, `defenceCap`, `harvestCap`: bonus caps;
+- `actionOverrides`: the interaction for a canonical Field Guide entry ID.
+
+For example, `actionOverrides = ["entity:minecraft/cow=breed"]` restricts cow practice to breeding. Actions are `kill`, `breed`, `tame`, `shear`, `milk`, `trade`, `repair` and `harvest`. Use the native entry ID for modded species. The species and NeoForge event must actually support that action; arbitrary clicks never count.
+
+Client settings live independently in `config/fieldguidemastery-client.toml`:
+
+- `animations`: `FULL`, `REDUCED` or `OFF`;
+- `trophyNotices`, `levelNotices`, `readyNotices`: notification categories;
+- `noticeMillis`: duration, default 3600 ms;
+- `visibleNotices`: simultaneous notices, default two;
+- `introSeen`: whether the introductory explanation has been dismissed.
+
+Duplicate notices merge and the pending queue is bounded to 24. Ordinary intermediate progress appears in the book without a large notification.
+
+## Existing worlds
+
+Player data remains in the world's `fieldguidemastery/<UUID>.json`. Old saves receive a preserved `<UUID>.v1.bak` backup before conversion to schema 2. Counts, research dates, variants and trophies remain intact. Equipment and minigame fields no longer participate in gameplay.
+
+Discoveries intercepted by the prototype are restored once in native Field Guide without granting discovery rewards again. Restoration waits for original prerequisites when necessary. Entries from removed mods remain safely stored. Invalid or unknown future saves are not overwritten; details are logged by the server.
+
+Ordinary registered modded creatures and plants use Field Guide's catalog. Virtual entries, structures and entries with special NBT conditions are excluded from automatic mastery rules. Peaceful species without an applicable care interaction need pack-specific configuration; killing them is not required by default.

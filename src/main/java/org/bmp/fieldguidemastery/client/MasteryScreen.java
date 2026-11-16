@@ -1,358 +1,302 @@
 package org.bmp.fieldguidemastery.client;
 
+import com.evandev.fieldguide.Constants;
+import com.evandev.fieldguide.client.ClientConstants;
+import com.evandev.fieldguide.client.gui.widget.PageTurnButton;
 import com.evandev.fieldguide.client.ClientFieldGuideManager;
 import com.evandev.fieldguide.client.gui.screens.*;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.*;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.bmp.fieldguidemastery.config.MasteryClientConfig;
 import org.bmp.fieldguidemastery.network.*;
-import org.bmp.fieldguidemastery.progress.CollectionStats;
-import org.bmp.fieldguidemastery.progress.CollectionMilestones;
+import org.bmp.fieldguidemastery.progress.*;
+import org.lwjgl.glfw.GLFW;
 import java.util.*;
 
+/** Two native-sized Field Guide pages: a paged collection and the selected entry's research. */
 public final class MasteryScreen extends JournalScreen {
-    private enum Filter { ALL, TROPHIES, RESEARCH, MEDALS }
+    private enum Filter { ALL, OPEN, RESEARCH }
     private final UUID owner;
-    private final String ownerName;
     private final Screen parent;
     private final TrophyVisuals visuals = new TrophyVisuals();
-    private final List<TrophyBadgeButton> badges = new ArrayList<>();
-    private final List<InkButton> filters = new ArrayList<>(), socialButtons = new ArrayList<>(), statRows = new ArrayList<>();
-    private final List<GuideCategoryButton> categoryButtons = new ArrayList<>();
-    private boolean achievements;
-    private String selected, query = "", category = "";
+    private final Row[] rows = new Row[4];
+    private final List<GuideCategoryButton> tabs = new ArrayList<>();
+    private final Map<String, Motion> motion = new LinkedHashMap<>(32, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Motion> e) { return size() > 128; }
+    };
+    private List<EntryView> entries = List.of();
+    private List<Component> detailTooltip = List.of();
+    private List<MasteryCatalog.CategoryView> categories = List.of();
+    private String selected, category = "", query = "", hoverKey = "";
     private Filter filter = Filter.ALL;
-    private List<EntryView> visibleEntries = List.of();
-    private int page, categoryPage, x, y, w, h, bw, cols, rows, categorySlots, cellWidth;
     private EditBox search;
-    private long revision = -1;
-    private String hoveredId = "";
-    private long hoverSince;
-    private InkButton back, previous, next, research, guide, levels, inspect, trophiesTab, achievementsTab, buildTab, rewards, categoryPrevious, categoryNext;
+    private InkButton hold, share, guide, filterButton, intro;
+    private Button previous, next, categoryPrevious, categoryNext;
+    private int x, y, page, categoryPage, pulses;
+    private long revision = -1, opened, hoveredAt, holdSent;
+    private boolean holding, keyboardHold, waitingForStart;
+    private CollectionStats stats = new CollectionStats(0, 0, 0, 0, 0);
+    private final AnimatedValue collectionProgress = new AnimatedValue(0), tooltipOpacity = new AnimatedValue(0);
+    private List<Component> lastTooltip = List.of();
+    private int tooltipX, tooltipY;
 
     public MasteryScreen(UUID owner, String ownerName, String selected, Screen parent) {
-        super(Component.translatable("mastery.collection"));
-        this.owner = owner; this.ownerName = ownerName; this.selected = selected; this.parent = parent;
+        super(Component.translatable("mastery.collection")); this.owner = owner; this.selected = selected; this.parent = parent;
     }
-    private boolean own() { return minecraft != null && minecraft.player != null && owner.equals(minecraft.player.getUUID()); }
-    private boolean board() { return selected == null || selected.isBlank(); }
+    public Screen parent() { return parent; }
     private EntryView selected() { return MasteryClient.entry(owner, selected); }
-    private List<EntryView> filtered() {
-        return visibleEntries;
-    }
-    private List<EntryView> buildEntries() {
-        String needle = query.strip().toLowerCase(Locale.ROOT);
-        return MasteryClient.collection(owner).stream().filter(v -> MasteryClient.inCategory(v.id(), category))
-                .filter(v -> achievements || category.equals(CollectionMilestones.CATEGORY) || (filter == Filter.MEDALS ? v.milestone() != null : v.milestone() == null))
-                .filter(v -> achievements || category.equals(CollectionMilestones.CATEGORY) || filter == Filter.ALL || filter == Filter.MEDALS || (filter == Filter.TROPHIES ? v.tier() > 0
-                        : v.milestone() == null && v.tier() == 0 && MasteryClient.entries(owner).containsKey(v.id())))
-                .filter(v -> v.displayName().getString().toLowerCase(Locale.ROOT).contains(needle))
-                .sorted(Comparator.<EntryView>comparingInt(v -> v.tier() > 0 ? 0 : MasteryClient.entries(owner).containsKey(v.id()) ? 1 : 2)
-                        .thenComparing(v -> v.milestone() == null ? "" : v.collectionScope().getString())
-                        .thenComparingInt(v -> v.milestone() == null ? 0 : v.milestone().tier())
-                        .thenComparingLong(v -> v.milestone() == null ? 0 : v.milestone().count())
-                        .thenComparing(v -> v.displayName().getString())).toList();
-    }
-    private List<MasteryCatalog.CategoryView> categories() {
-        List<MasteryCatalog.CategoryView> result = new ArrayList<>();
-        result.add(new MasteryCatalog.CategoryView("", "mastery.category.all", -1));
-        MasteryClient.categories().stream().filter(c -> c.id().equals(CollectionMilestones.CATEGORY)).forEach(result::add);
-        MasteryClient.categories().stream().filter(c -> !c.id().equals(CollectionMilestones.CATEGORY)).forEach(result::add);
-        return result;
-    }
-    private void selectTab(boolean stats) { achievements = stats; selected = ""; page = 0; refresh(); }
-    private void selectEntry(EntryView v) { selected = v.id(); refresh(); setFocused(back); }
-    private boolean socialActions() { return !board() && own() && selected() != null && selected().tier() > 0; }
     @Override protected void init() {
-        prepareJournal();
-        w = JOURNAL_WIDTH; h = JOURNAL_HEIGHT;
-        x = (width - w) / 2; y = (height - h) / 2;
-        bw = w - 32;
-        cols = Math.max(1, (bw - 24) / 68); rows = Math.max(1, (h - 126) / 50); cellWidth = (bw - 20) / cols;
-        addRenderableWidget(new InkButton(x + w - 28, y + 6, 16, 16, Component.literal("×"), () -> minecraft.setScreen(parent)));
-        trophiesTab = addRenderableWidget(new InkButton(x + 12, y + 30, 92, 18, Component.translatable("mastery.tab.trophies"), () -> selectTab(false)));
-        achievementsTab = addRenderableWidget(new InkButton(x + 108, y + 30, 92, 18, Component.translatable("mastery.tab.achievements"), () -> selectTab(true)));
-        buildTab = addRenderableWidget(new InkButton(x + 204, y + 30, 92, 18, Component.translatable("mastery.build.title"),
-                () -> BuildClient.request(BuildAction.Action.OPEN, board() ? "" : selected, 0)));
-        rewards = addRenderableWidget(new InkButton(x + 204, y + 30, 92, 18, Component.translatable("mastery.build.tab.rewards"),
-                () -> minecraft.setScreen(new MedalRewardsScreen(selected(), this))));
-        filters.clear();
-        int[] widths = {46, 72, 85, 69}; int tx = x + 12;
-        for (Filter value : Filter.values()) {
-            filters.add(addRenderableWidget(new InkButton(tx, y + 80, widths[value.ordinal()], 18,
-                    Component.translatable("mastery.filter." + value.name().toLowerCase(Locale.ROOT)), () -> { filter = value; page = 0; refresh(); })));
-            tx += widths[value.ordinal()] + 4;
-        }
-        search = new EditBox(font, x + 36, y + 59, bw - 54, 14, Component.translatable("mastery.search"));
-        search.setBordered(false); search.setTextColor(MasteryUi.INK); search.setTextShadow(false);
-        search.setHint(Component.translatable("mastery.search").withColor(MasteryUi.MUTED));
-        search.setMaxLength(64); search.setValue(query); search.setResponder(text -> { query = text; page = 0; refresh(); });
-        addRenderableWidget(search);
-        badges.clear();
-        for (int i = 0; i < cols * rows; i++) badges.add(addRenderableWidget(new TrophyBadgeButton(x + 12 + i % cols * cellWidth, y + 104 + i / cols * 50, cellWidth - 4, visuals, this::selectEntry)));
-        statRows.clear();
-        for (int i = 0; i < Math.max(1, (h - 174) / 22); i++) {
-            final int index = i;
-            statRows.add(addRenderableWidget(new InkButton(x + 12, y + 142 + i * 22, bw - 24, 20, Component.empty(), () -> {
-                var list = filtered(); int n = page * statRows.size() + index; if (n < list.size()) selectEntry(list.get(n));
-            }) {
-                @Override protected void renderWidget(GuiGraphics g, int mx, int my, float dt) { renderStatRow(g, index, isHoveredOrFocused()); }
-            }));
-        }
-        previous = addRenderableWidget(new InkButton(x + 12, y + h - 26, 20, 18, Component.literal("‹"), () -> { page = Math.max(0, page - 1); refresh(); }));
-        next = addRenderableWidget(new InkButton(x + bw - 32, y + h - 26, 20, 18, Component.literal("›"), () -> { page++; refresh(); }));
-        back = addRenderableWidget(new InkButton(x + 12, y + 30, 112, 18, Component.translatable("mastery.back_board"), () -> { selected = ""; refresh(); }));
-        int dx = x + 112, dw = w - 124;
-        research = addRenderableWidget(new InkButton(dx, y + h - 26, dw, 18, Component.translatable("mastery.research"), () ->
-                MasteryClient.request(MasteryUi.studying(selected()) ? MasteryAction.Action.CANCEL : MasteryAction.Action.RESEARCH, selected)));
-        research.primary();
-        guide = addRenderableWidget(new InkButton(dx + dw / 2 + 2, y + h - 26, dw / 2 - 2, 18, Component.translatable("mastery.guide_short"), this::openGuide));
-        levels = addRenderableWidget(new InkButton(x + 12, y + h - 26, 94, 18, Component.translatable("mastery.levels_short"), () -> minecraft.setScreen(new TrophyLevelsScreen(selected(), this, ownerName))));
-        inspect = addRenderableWidget(new InkButton(x + 12, y + h - 49, 94, 18, Component.translatable("mastery.inspect"), () -> minecraft.setScreen(new TrophyInspectScreen(selected(), false, this, ownerName))));
-        inspect.primary();
-        socialButtons.clear();
-        MasteryAction.Action[] actions = {MasteryAction.Action.SHARE, MasteryAction.Action.TELL, MasteryAction.Action.BOAST, MasteryAction.Action.COMPARE};
-        String[] labels = {"show", "tell", "boast", "compare"};
-        for (int i = 0; i < actions.length; i++) {
-            final MasteryAction.Action action = actions[i];
-            var button = addRenderableWidget(new InkButton(x + 12 + i * 80, y + 188, 76, 18, Component.translatable("mastery.social.quick." + labels[i]), () -> MasteryClient.request(action, selected)));
-            button.setTooltip(Tooltip.create(Component.translatable("mastery.social.hint." + labels[i])));
-            socialButtons.add(button);
-        }
-        categorySlots = Math.max(1, (h - 60) / 26); categoryButtons.clear();
-        for (int i = 0; i < categorySlots; i++) {
+        prepareJournal(); opened = Util.getMillis(); x = (width - 300) / 2; y = (height - 200) / 2;
+        tabs.clear();
+        search = new EditBox(font, x + 19, y + 43, 124, 12, Component.translatable("mastery.search"));
+        search.setBordered(false); search.setTextColor(MasteryUi.INK); search.setTextShadow(false); search.setMaxLength(64);
+        search.setHint(Component.translatable("mastery.search").withColor(MasteryUi.MUTED)); search.setValue(query);
+        search.setResponder(value -> { query = value; page = 0; refresh(); }); addRenderableWidget(search);
+        filterButton = addRenderableWidget(new InkButton(x + 16, y + 58, 128, 15, Component.empty(), () -> {
+            filter = Filter.values()[(filter.ordinal() + 1) % Filter.values().length]; page = 0; refresh();
+        }));
+        for (int i = 0; i < rows.length; i++) rows[i] = addRenderableWidget(new Row(x + 16, y + 77 + i * 22));
+        previous = addRenderableWidget(new PageTurnButton(x + 16, y + 168, 16, 16, ClientConstants.PREV_PAGE_SPRITES, b -> { page--; refresh(); }));
+        next = addRenderableWidget(new PageTurnButton(x + 128, y + 168, 16, 16, ClientConstants.NEXT_PAGE_SPRITES, b -> { page++; refresh(); }));
+        previous.setTooltip(Tooltip.create(Component.translatable("mastery.previous")));
+        next.setTooltip(Tooltip.create(Component.translatable("mastery.next")));
+        hold = addRenderableWidget(new InkButton(x + 164, y + 165, 120, 17, Component.translatable("mastery.hold"), () -> {}));
+        share = addRenderableWidget(new InkButton(x + 164, y + 165, 60, 17, Component.translatable("mastery.share"),
+                () -> MasteryClient.request(MasteryAction.Action.SHARE, selected)));
+        guide = addRenderableWidget(new InkButton(x + 225, y + 165, 59, 17, Component.translatable("mastery.guide"), this::openGuide));
+        var close = addRenderableWidget(new PageTurnButton(x + 286, y + 26, 24, 24, ClientConstants.BACK_SPRITES, b -> onClose()));
+        close.setTooltip(Tooltip.create(Component.translatable("mastery.close")));
+        categoryPrevious = addRenderableWidget(new ImageButton(x - 12, y + 12, 24, 20, ClientConstants.TAB_UP_SPRITES, b -> { categoryPage--; refreshTabs(); }));
+        categoryNext = addRenderableWidget(new ImageButton(x - 12, y + 172, 24, 20, ClientConstants.TAB_DOWN_SPRITES, b -> { categoryPage++; refreshTabs(); }));
+        for (int i = 0; i < 5; i++) {
             final int slot = i;
-            categoryButtons.add(addRenderableWidget(new GuideCategoryButton(x + w - 27, y + 32 + i * 26, () -> {
-                var list = categories(); int n = categoryPage * categorySlots + slot;
-                if (n < list.size()) {
-                    boolean medals = category.equals(CollectionMilestones.CATEGORY) || filter == Filter.MEDALS;
-                    category = list.get(n).id(); page = 0;
-                    filter = medals && !category.equals(CollectionMilestones.CATEGORY) ? Filter.MEDALS : Filter.ALL;
-                    refresh();
-                }
+            tabs.add(addRenderableWidget(new GuideCategoryButton(x - 9, y + 37 + i * 25, () -> {
+                int index = categoryPage * tabs.size() + slot;
+                if (index < categories.size()) { category = categories.get(index).id(); page = 0; refresh(); }
             })));
         }
-        int cy = y + h - 22;
-        categoryPrevious = addRenderableWidget(new InkButton(x + w - 28, cy, 12, 15, Component.literal("‹"), () -> { categoryPage--; refresh(); }));
-        categoryNext = addRenderableWidget(new InkButton(x + w - 15, cy, 12, 15, Component.literal("›"), () -> { categoryPage++; refresh(); }));
-        var cats = categories();
-        for (int i = 0; i < cats.size(); i++) if (cats.get(i).id().equals(category)) { categoryPage = i / categorySlots; break; }
+        intro = addRenderableWidget(new InkButton(x + 20, y + 144, 120, 17, Component.translatable("mastery.intro.dismiss"), () -> {
+            MasteryClientConfig.INTRO_SEEN.set(true); MasteryClientConfig.INTRO_SEEN.save(); refresh();
+        }));
         refresh();
+    }
+    private void refreshTabs() {
+        categoryPage = Math.clamp(categoryPage, 0, Math.max(0, (categories.size() - 1) / tabs.size()));
+        categoryPrevious.visible = categoryPage > 0;
+        categoryNext.visible = (categoryPage + 1) * tabs.size() < categories.size();
+        for (int i = 0; i < tabs.size(); i++) {
+            int index = categoryPage * tabs.size() + i; var tab = tabs.get(i); tab.visible = index < categories.size();
+            if (tab.visible) { var cat = categories.get(index); tab.category(cat, category.equals(cat.id())); }
+        }
     }
     private void refresh() {
         if (search == null) return;
         revision = MasteryClient.revision();
-        boolean board = board();
-        search.visible = trophiesTab.visible = achievementsTab.visible = board;
-        buildTab.visible = board && own();
-        rewards.visible = !board && own() && selected() != null;
-        trophiesTab.selected = !achievements; achievementsTab.selected = achievements; back.visible = !board;
-        for (Filter value : Filter.values()) { var b = filters.get(value.ordinal()); b.visible = board && !achievements && !category.equals(CollectionMilestones.CATEGORY); b.selected = value == filter; }
-        var cats = categories();
-        if (cats.stream().noneMatch(c -> c.id().equals(category))) category = "";
-        categoryPage = Math.max(0, Math.min(categoryPage, (cats.size() - 1) / categorySlots));
-        for (int i = 0; i < categoryButtons.size(); i++) {
-            int n = categoryPage * categorySlots + i; var b = categoryButtons.get(i);
-            b.visible = board && n < cats.size();
-            if (n < cats.size()) b.category(cats.get(n), cats.get(n).id().equals(category));
+        var cats = new ArrayList<MasteryCatalog.CategoryView>(); cats.add(new MasteryCatalog.CategoryView("", "mastery.category.all", -1));
+        cats.addAll(MasteryClient.categories()); categories = List.copyOf(cats); refreshTabs();
+        String needle = query.strip().toLowerCase(Locale.ROOT);
+        entries = MasteryClient.collection(owner).stream().filter(v -> MasteryClient.inCategory(v.id(), category))
+                .filter(v -> !com.evandev.fieldguide.config.ServerConfig.get().hideUndiscoveredFromSearch || v.discovered())
+                .filter(v -> filter == Filter.ALL || filter == Filter.OPEN && v.tier() > 0 || filter == Filter.RESEARCH && v.discovered() && v.researchedAt() == 0 && v.milestone() == null)
+                .filter(v -> v.displayName().getString().toLowerCase(Locale.ROOT).contains(needle))
+                .sorted(Comparator.<EntryView>comparingInt(v -> v.tier() > 0 ? 0 : v.discovered() ? 1 : 2).thenComparing(v -> v.displayName().getString()).thenComparing(EntryView::id)).toList();
+        page = Math.clamp(page, 0, Math.max(0, (entries.size() - 1) / rows.length));
+        boolean onboarding = !MasteryClientConfig.INTRO_SEEN.get();
+        for (int i = 0; i < rows.length; i++) {
+            int index = page * rows.length + i; rows[i].view = index < entries.size() ? entries.get(index) : null;
+            rows[i].visible = !onboarding && rows[i].view != null;
+            if (rows[i].view != null) { rows[i].setMessage(rows[i].view.displayName()); animate(rows[i].view); }
         }
-        categoryPrevious.visible = categoryNext.visible = board && cats.size() > categorySlots;
-        categoryPrevious.active = categoryPage > 0; categoryNext.active = (categoryPage + 1) * categorySlots < cats.size();
-        visibleEntries = buildEntries();
-        var entries = filtered(); int slots = achievements ? statRows.size() : cols * rows;
-        int pages = Math.max(1, (entries.size() + slots - 1) / slots); page = Math.max(0, Math.min(page, pages - 1));
-        for (int i = 0; i < badges.size(); i++) { int n = page * slots + i; badges.get(i).entry(board && !achievements && n < entries.size() ? entries.get(n) : null); }
-        for (int i = 0; i < statRows.size(); i++) {
-            var row = statRows.get(i); int n = page * slots + i;
-            row.visible = board && achievements && n < entries.size();
-            if (row.visible) row.setMessage(entries.get(n).displayName());
-        }
-        previous.visible = next.visible = board && pages > 1;
-        previous.active = page > 0; next.active = page + 1 < pages;
-        EntryView v = selected(); boolean observed = v != null && MasteryClient.entries(owner).containsKey(v.id());
-        boolean regular = v != null && v.milestone() == null;
-        research.visible = !board && regular && !v.boss() && own() && MasteryClient.researchMode() && observed && v.tier() == 0;
-        research.active = research.visible && (MasteryUi.studying(v) || (!MasteryClient.researching() && v.actions() >= v.required()));
-        research.setMessage(Component.translatable(MasteryUi.studying(v) ? "mastery.cancel" : "mastery.research"));
-        guide.visible = !board && regular && !research.visible && (v.tier() > 0 || observed);
-        levels.visible = !board && regular && MasteryClient.rules() != null;
-        inspect.visible = !board && v != null && v.tier() > 0;
-        var footer = java.util.stream.Stream.of(inspect, levels, research, guide).filter(b -> b.visible).toList();
-        int buttonGap = footer.size() == 3 ? 5 : 4;
-        int buttonWidth = footer.isEmpty() ? 0 : (w - 24 - (footer.size() - 1) * buttonGap) / footer.size();
-        for (int i = 0; i < footer.size(); i++) {
-            var b = footer.get(i); b.setX(x + 12 + i * (buttonWidth + buttonGap)); b.setY(y + h - 26); b.setWidth(buttonWidth); b.setHeight(18);
-        }
-        for (var b : socialButtons) b.visible = socialActions();
+        intro.visible = onboarding;
+        previous.visible = next.visible = !onboarding;
+        previous.active = page > 0; next.active = (page + 1) * rows.length < entries.size();
+        filterButton.setMessage(Component.translatable("mastery.filter." + filter.name().toLowerCase(Locale.ROOT)));
+        if ((selected == null || selected.isBlank()) && !entries.isEmpty()) selected = entries.getFirst().id();
+        var v = selected();
+        if (v != null) { animate(v); detailTooltip = MasteryUi.tooltip(v); }
+        else detailTooltip = List.of();
+        hold.visible = v != null && v.discovered() && v.milestone() == null && v.researchedAt() == 0;
+        hold.active = hold.visible && v.actions() >= v.required();
+        share.visible = v != null && v.tier() > 0; guide.visible = v != null && v.discovered() && v.milestone() == null && !hold.visible;
+        if (holding && (!hold.active || v == null)) stopHold();
+        var rules = MasteryClient.rules();
+        stats = CollectionStats.of(MasteryClient.catalog(), MasteryClient.entries(owner), rules == null ? 1 : rules.levels());
+        collectionProgress.target(stats.total() == 0 ? 0 : stats.unlocked() / (double) stats.total(), Util.getMillis());
     }
-    @Override public void tick() { if (revision != MasteryClient.revision()) refresh(); }
-    @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
-        super.renderBackground(g, mx, my, dt);
-        MasteryUi.panel(g, x, y, w, h);
-        if (board()) {
-            g.fill(x + bw, y + 29, x + w - 4, y + h - 35, MasteryUi.SURFACE);
-            g.fill(x + bw, y + 29, x + bw + 1, y + h - 35, MasteryUi.TRACK);
-        }
-        Component heading = board() || selected() == null ? category.isEmpty() ? title : Component.translatable(categories().stream().filter(c -> c.id().equals(category)).findFirst().orElse(categories().getFirst()).nameKey()) : selected().displayName();
-        MasteryUi.text(g, heading, x + 12, y + 10, w - 132, MasteryUi.INK);
-        String ownerText = font.plainSubstrByWidth(ownerName, 96);
-        g.drawString(font, ownerText, x + w - 34 - font.width(ownerText), y + 10, MasteryUi.MUTED, false);
-        if (board()) { if (achievements) renderAchievements(g); renderBoard(g); } else renderCard(g);
-        super.renderJournal(g, mx, my, dt);
-        if (board()) {
-            EntryView hovered = null;
-            if (!achievements) for (var badge : badges) if (badge.visible && badge.isMouseOver(mx, my)) { hovered = badge.entry(); break; }
-            if (achievements) for (int i = 0; i < statRows.size(); i++) if (statRows.get(i).visible && statRows.get(i).isMouseOver(mx, my)) { hovered = filtered().get(page * statRows.size() + i); break; }
-            String id = hovered == null ? "" : hovered.id();
-            if (!id.equals(hoveredId)) { hoveredId = id; hoverSince = net.minecraft.Util.getMillis(); }
-            if (hovered != null && (hasShiftDown() || net.minecraft.Util.getMillis() - hoverSince >= 350))
-                journalTooltip(g, MasteryUi.tooltip(hovered), mx, my);
-        }
-    }
-    private void renderBoard(GuiGraphics g) {
-        MasteryUi.searchField(g, x + 12, y + 54, bw - 24, 21, search.isFocused());
-        if (!achievements && category.equals(CollectionMilestones.CATEGORY)) MasteryUi.text(g, Component.translatable("mastery.medal.category_hint"), x + 14, y + 84, bw - 28, MasteryUi.MUTED);
-        var entries = filtered();
-        if (entries.isEmpty()) {
-            int top = y + (achievements ? 145 : 111);
-            MasteryUi.card(g, x + 24, top, bw - 48, achievements ? 52 : 78);
-            MasteryUi.paragraph(g, Component.translatable("mastery.no_results"), x + 35, top + 13, bw - 70, 3, MasteryUi.MUTED);
-            MasteryUi.divider(g, x + 40, top + (achievements ? 42 : 65), bw - 80);
-        }
-        int slots = achievements ? statRows.size() : cols * rows, pages = Math.max(1, (entries.size() + slots - 1) / slots);
-        Component caption = Component.translatable("mastery.board_count", entries.size(), page + 1, pages);
-        g.drawString(font, caption, x + (bw - font.width(caption)) / 2, y + h - 21, MasteryUi.MUTED, false);
-    }
-    private void renderAchievements(GuiGraphics g) {
-        var rules = MasteryClient.rules(); if (rules == null) return;
-        var defs = MasteryClient.catalog().stream().filter(d -> MasteryClient.inCategory(d.id(), category)).toList();
-        var stats = CollectionStats.of(defs, MasteryClient.entries(owner), rules.levels());
-        metric(g, 0, category.equals(CollectionMilestones.CATEGORY) ? "mastery.stats.medals" : "mastery.stats.unique", stats.unlocked(), stats.total());
-        if (category.equals(CollectionMilestones.CATEGORY)) {
-            int left = x + 108, width = bw - 120;
-            MasteryUi.card(g, left, y + 81, width, 42);
-            MasteryUi.paragraph(g, Component.translatable("mastery.medal.automatic"), left + 6, y + 87, width - 12, 3, MasteryUi.MUTED);
-        }
-        else { metric(g, 1, "mastery.stats.levels", stats.levels(), stats.totalLevels()); metric(g, 2, "mastery.stats.mastered", stats.mastered(), stats.total()); }
-        MasteryUi.text(g, Component.translatable(category.equals(CollectionMilestones.CATEGORY) ? "mastery.medal.goals" : "mastery.stats.list"), x + 12, y + 129, bw - 24, MasteryUi.ACCENT);
-        MasteryUi.divider(g, x + 12, y + 139, bw - 24);
-    }
-    private void metric(GuiGraphics g, int n, String key, long value, long max) {
-        int width = (bw - 32) / 3, left = x + 12 + n * (width + 4);
-        MasteryUi.card(g, left, y + 81, width, 42);
-        MasteryUi.text(g, Component.translatable(key), left + 6, y + 86, width - 12, MasteryUi.MUTED);
-        MasteryUi.text(g, Component.literal(value + " / " + max), left + 6, y + 99, width - 12, MasteryUi.INK);
-        MasteryUi.progress(g, left + 6, y + 114, width - 12, max == 0 ? 0 : value / (float) max, MasteryUi.ACCENT);
-    }
-    private void renderStatRow(GuiGraphics g, int slot, boolean lit) {
-        var list = filtered(); int index = page * statRows.size() + slot; if (index >= list.size()) return;
-        EntryView v = list.get(index); int ry = y + 142 + slot * 22;
-        int color = v.tier() == 0 ? MasteryUi.MUTED : MasteryUi.medalColor(v);
-        MasteryUi.card(g, x + 12, ry, bw - 24, 20);
-        if (lit) { g.fill(x + 14, ry + 2, x + bw - 15, ry + 17, MasteryUi.HOVER); InkButton.corners(g, x + 12, ry, bw - 24, 19, MasteryUi.ACCENT); }
-        g.fill(x + 13, ry + 3, x + 15, ry + 16, color);
-        Component name = v.milestone() == null ? v.displayName() : Component.translatable("mastery.medal.short", v.milestone().count(), roman(v.milestone().tier()));
-        if (v.milestone() != null && !v.milestone().category().isEmpty()) {
-            visuals.head(g, v, x + 18, ry + 2, 16);
-            name = Component.literal(v.milestone().count() + " · " + roman(v.milestone().tier()));
-            MasteryUi.text(g, name, x + 38, ry + 5, bw - 216, MasteryUi.INK);
-        } else MasteryUi.text(g, name, x + 18, ry + 5, bw - 196, MasteryUi.INK);
-        long max = v.milestone() != null ? v.required() : MasteryClient.rules() == null ? 0 : MasteryClient.rules().levels();
-        long value = v.milestone() != null ? Math.min(v.actions(), max) : v.tier();
-        String count = MasteryUi.fit(font, value + " / " + max, 62);
-        g.drawString(font, count, x + bw - 112 - font.width(count), ry + 5, MasteryUi.INK, false);
-        MasteryUi.progress(g, x + bw - 106, ry + 7, 88, max == 0 ? 0 : value / (float) max, color);
-    }
-    private void renderCard(GuiGraphics g) {
-        EntryView v = selected(); if (v == null) return; int dx = x + 118, dw = w - 136;
-        boolean quick = socialActions();
-        int bodyHeight = quick ? 125 : h - 96;
-        MasteryUi.medalMount(g, x + 12, y + 55, 94, bodyHeight);
-        MasteryUi.card(g, dx - 6, y + 55, dw + 12, bodyHeight);
-        MasteryUi.section(g, v.milestone() == null && v.tier() > 0 ? Component.translatable("mastery.card.progress") : MasteryUi.stage(v), dx, y + 62, dw);
-        if (v.boss() && v.tier() == 0) {
-            visuals.full(g, v, x + 59, y + 114, 80);
-            MasteryUi.text(g, Component.translatable(v.researchedAt() > 0 ? "mastery.boss.studied" : "mastery.boss.unknown"), x + 14, y + 168, 90, MasteryUi.MUTED);
-            MasteryUi.paragraph(g, Component.translatable("mastery.boss.rules"), dx, y + 82, dw, 4, MasteryUi.INK);
-            MasteryUi.progress(g, dx, y + 139, dw, Math.min(1, v.actions() / 3f), MasteryUi.ACCENT);
-            MasteryUi.paragraph(g, MasteryUi.next(v), dx, y + 157, dw, 3, MasteryUi.MUTED);
-            return;
-        }
-        if (v.milestone() != null) {
-            TrophyMedal.draw(g, visuals, v, x + 59, y + 102, 87, -14, -6, 0, 0, v.tier() == 0, 1, ownerName);
-            var goal = v.milestone();
-            MasteryUi.text(g, Component.translatable("mastery.tier", roman(goal.tier())), x + 20, y + 154, 82, MasteryUi.tierColor(goal.tier()));
-            MasteryUi.paragraph(g, v.collectionRequirement(), dx, y + 82, dw, 4, MasteryUi.INK);
-            MasteryUi.progress(g, dx, y + 134, dw, Math.min(1, v.actions() / (float) goal.count()), MasteryUi.ACCENT);
-            MasteryUi.paragraph(g, MasteryUi.next(v), dx, y + 147, dw, 2, MasteryUi.MUTED);
-            return;
-        }
-        if (!MasteryClient.entries(owner).containsKey(v.id())) {
-            TrophyEmblem.drawLocked(g, visuals, v, x + 44, y + 82, false);
-            MasteryUi.paragraph(g, Component.translatable(MasteryClient.researchMode() ? "mastery.hint.scan" : "mastery.hint.classic"), dx, y + 86, dw, 6, MasteryUi.INK); return;
-        }
-        if (v.tier() > 0) {
-            TrophyMedal.draw(g, visuals, v, x + 59, y + 102, 87, -14, -6, 0, 0, false, 1, ownerName);
-        } else visuals.full(g, v, x + 59, y + 103, 88);
-        Component tier = v.tier() == 0 ? Component.translatable("mastery.discovered_short") : Component.translatable("mastery.tier", roman(v.tier()));
-        g.drawString(font, tier, x + 59 - font.width(tier) / 2, y + 154, MasteryUi.tierColor(v.tier()), false);
-        Component detail = v.tier() > 0 ? v.nextThreshold() == 0
-                ? Component.translatable(v.plant() ? "mastery.total.plant" : "mastery.total.mob", v.actions())
-                : Component.translatable(v.plant() ? "mastery.count.plant" : "mastery.count.mob", v.actions(), v.nextThreshold())
-                : MasteryUi.studying(v) ? Component.translatable("mastery.card.studying") : v.actions() >= v.required() ? Component.translatable("mastery.card.ready") : MasteryUi.next(v);
-        MasteryUi.paragraph(g, detail, dx, y + 82, dw, quick ? 2 : 3, MasteryUi.MUTED);
-        long target = v.tier() == 0 ? v.required() : v.nextThreshold();
-        float amount = target == 0 ? 1 : Math.min(1, v.actions() / (float) target); if (own() && MasteryUi.studying(v)) amount = MasteryClient.researchProgress();
-        MasteryUi.progress(g, dx, y + (quick ? 107 : 119), dw, amount, MasteryUi.ACCENT);
-        Component progress = own() && MasteryUi.studying(v) ? Component.empty()
-                : v.tier() > 0 ? v.nextThreshold() == 0 ? Component.translatable("mastery.card.mastered") : MasteryUi.next(v)
-                : own() && MasteryClient.researching() ? Component.translatable("mastery.card.busy")
-                : Component.translatable(v.actions() >= v.required() ? "mastery.card.start" : "mastery.card.practice");
-        MasteryUi.paragraph(g, progress, dx, y + (quick ? 120 : 132), dw, 2, MasteryUi.INK);
-        int bonusY = y + (quick ? 145 : 165);
-        if (!v.plant() && v.tier() > 0) {
-            MasteryUi.bonuses(g, dx, bonusY, dw, v.attackBonus(), v.defenceBonus());
-        } else if (v.plant() && v.tier() > 0) {
-            MasteryUi.card(g, dx, bonusY, dw, 29);
-            MasteryUi.text(g, Component.translatable("mastery.level.collectible"), dx + 8, bonusY + 10, dw - 16, MasteryUi.ACCENT);
-        }
+    private Motion animate(EntryView v) {
+        var state = motion.computeIfAbsent(v.id(), id -> new Motion(v)); state.accept(v); return state;
     }
     private void openGuide() {
-        for (Object entry : ClientFieldGuideManager.getValidEntries()) { var id = ClientFieldGuideManager.getEntryId(entry);
-            if (id != null && id.toString().equals(selected)) { minecraft.setScreen(new FieldGuideEntryScreen(new FieldGuideCategoryScreen(), entry)); return; } }
+        var v = selected(); if (v == null || !v.discovered() || v.milestone() != null) return;
+        Object entry = ClientFieldGuideManager.getValidEntries().stream()
+                .filter(e -> v.id().equals(ClientFieldGuideManager.getEntryId(e).toString())).findFirst().orElse(null);
+        if (entry == null || !ClientFieldGuideManager.isUnlocked(entry)) return;
+        var category = ClientFieldGuideManager.getInstance().getCategoryForEntry(entry);
+        if (category != null) minecraft.setScreen(new FieldGuideEntryScreen(new FieldGuideCategoryScreen(category), entry));
     }
-    public static String roman(int tier) { return org.bmp.fieldguidemastery.progress.TrophyTier.label(tier); }
-    @Override protected boolean clickJournal(double mx, double my, int button) {
-        if (button == 0 && !board() && selected() != null && selected().tier() > 0
-                && mx >= x + 12 && mx < x + 106 && my >= y + 55 && my < y + (socialActions() ? 180 : 199)) {
-            minecraft.setScreen(new TrophyInspectScreen(selected(), false, this, ownerName)); return true;
+    @Override public void tick() {
+        if (holding && !minecraft.isWindowActive()) stopHold();
+        if (holding) {
+            var v = selected(); if (v == null || !hold.active) { stopHold(); return; }
+            boolean active = MasteryClient.activeResearch().equals(selected);
+            if (active) waitingForStart = false;
+            if (!active && !waitingForStart) { stopHold(); return; }
+            if (waitingForStart && Util.getMillis() - holdSent > 3000) { stopHold(); return; }
+            if (++pulses % 5 == 0) MasteryClient.request(MasteryAction.Action.KEEP_ALIVE, selected);
+            if (active && MasteryClient.researchProgress() >= 1 && pulses % 5 == 0) MasteryClient.request(MasteryAction.Action.COMPLETE, selected);
         }
+    }
+    private void startHold(boolean keyboard) {
+        if (!hold.visible || !hold.active || holding) return;
+        holding = true; keyboardHold = keyboard; waitingForStart = true; pulses = 0; holdSent = Util.getMillis();
+        MasteryClient.request(MasteryAction.Action.RESEARCH, selected);
+    }
+    private void stopHold() {
+        if (holding) MasteryClient.request(MasteryAction.Action.CANCEL, selected);
+        holding = keyboardHold = waitingForStart = false;
+    }
+    @Override protected boolean clickJournal(double mx, double my, int button) {
+        if (button == 0 && hold.visible && hold.active && hold.isMouseOver(mx, my)) { startHold(false); setFocused(hold); return true; }
         return super.clickJournal(mx, my, button);
     }
-    @Override protected boolean scrollJournal(double mx, double my, double horizontal, double vertical) {
-        if (board() && vertical != 0 && mx >= x && mx < x + w && my >= y + 30 && my < y + h) {
-            if (mx >= x + bw) categoryPage += vertical > 0 ? -1 : 1;
-            else if (my >= y + 78) page += vertical > 0 ? -1 : 1;
-            else return super.scrollJournal(mx, my, horizontal, vertical);
-            refresh(); return true;
-        }
-        return super.scrollJournal(mx, my, horizontal, vertical);
+    @Override protected boolean releaseJournal(double mx, double my, int button) {
+        if (button == 0 && !keyboardHold) stopHold(); return super.releaseJournal(mx, my, button);
     }
-    @Override public boolean keyPressed(int key, int scan, int modifiers) {
-        if (board() && hasControlDown() && key == org.lwjgl.glfw.GLFW.GLFW_KEY_F) {
-            setFocused(search); search.setFocused(true); return true;
-        }
-        if (board() && !search.isFocused() && (key == org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_DOWN || key == org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_UP)) {
-            int direction = key == org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_DOWN ? 1 : -1;
-            page += direction;
-            refresh(); return true;
-        }
-        return super.keyPressed(key, scan, modifiers);
+    @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if ((key == GLFW.GLFW_KEY_SPACE || key == GLFW.GLFW_KEY_ENTER) && getFocused() == hold) { startHold(true); return true; }
+        return super.keyPressed(key, scanCode, modifiers);
+    }
+    @Override public boolean keyReleased(int key, int scanCode, int modifiers) {
+        if (keyboardHold && (key == GLFW.GLFW_KEY_SPACE || key == GLFW.GLFW_KEY_ENTER)) { stopHold(); return true; }
+        return super.keyReleased(key, scanCode, modifiers);
+    }
+    @Override protected boolean dragJournal(double mx, double my, int button, double dx, double dy) {
+        if (holding && !keyboardHold && !hold.isMouseOver(mx, my)) stopHold(); return super.dragJournal(mx, my, button, dx, dy);
     }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void renderBackground(GuiGraphics g, int mx, int my, float dt) {}
-    @Override public void onClose() {
-        if (!board()) selected = ""; else { minecraft.setScreen(parent); return; } refresh();
+    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void removed() { stopHold(); visuals.clear(); motion.clear(); }
+    @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
+        if (revision != MasteryClient.revision()) refresh();
+        long now = Util.getMillis(); float alpha = AnimatedValue.fade(now - opened, 200);
+        g.setColor(1, 1, 1, alpha); MasteryUi.opacity(alpha);
+        try {
+            MasteryUi.book(g, x, y);
+            MasteryUi.text(g, title, x + 18, y + 21, 126, MasteryUi.INK);
+            MasteryUi.text(g, Component.translatable("mastery.stats", stats.unlocked(), stats.total()), x + 18, y + 32, 126, MasteryUi.MUTED);
+            MasteryUi.progress(g, x + 18, y + 185, 126, collectionProgress.value(now));
+            var v = selected();
+            if (v != null) renderDetail(g, v, now);
+            if (intro.visible) {
+                int ty = y + 80;
+                for (var line : font.split(Component.translatable("mastery.intro"), 121)) { g.drawString(font, line, x + 20, ty, MasteryUi.alpha(MasteryUi.INK), false); ty += 10; }
+            } else if (entries.isEmpty()) MasteryUi.text(g, Component.translatable("mastery.empty"), x + 18, y + 84, 126, MasteryUi.MUTED);
+            if (!intro.visible) MasteryUi.text(g, Component.translatable("mastery.page", page + 1, Math.max(1, (entries.size() + rows.length - 1) / rows.length)), x + 53, y + 172, 72, MasteryUi.MUTED);
+            super.renderJournal(g, mx, my, dt);
+            if (holding && !keyboardHold && !hold.isMouseOver(mx, my)) stopHold();
+        } finally { g.flush(); g.setColor(1, 1, 1, 1); MasteryUi.opacity(1); }
+        renderTooltip(g, mx, my, now);
+    }
+    private void renderDetail(GuiGraphics g, EntryView v, long now) {
+        var state = animate(v); state.tick(now);
+        MasteryUi.text(g, v.displayName(), x + 165, y + 21, 118, MasteryUi.INK);
+        if (!v.discovered()) {
+            int ty = y + 65;
+            for (var line : font.split(Component.translatable("mastery.scan_first"), 115)) { g.drawString(font, line, x + 166, ty, MasteryUi.alpha(MasteryUi.MUTED), false); ty += 10; }
+            return;
+        }
+        float reveal = (float) (.65 + .35 * state.reveal.value(now));
+        float opening = AnimatedValue.fade(now - opened, 200);
+        g.setColor(reveal, reveal, reveal, opening);
+        try { visuals.full(g, v, x + 224, y + 63, 50); } finally { g.setColor(1, 1, 1, opening); }
+        MasteryUi.text(g, MasteryUi.status(v), x + 165, y + 95, 118, MasteryUi.MUTED);
+        if (state.rank > 0) {
+            MasteryUi.text(g, Component.translatable("mastery.rank", TrophyTier.label(state.rank)), x + 165, y + 107, 118, MasteryUi.ACCENT);
+            float pulse = 1 - AnimatedValue.fade(now - state.highlighted, 650);
+            if (pulse > 0) g.fill(x + 164, y + 104, x + 284, y + 118, MasteryUi.alpha((int) (pulse * 40) << 24 | 0x65764C));
+        } else MasteryUi.text(g, MasteryUi.action(v), x + 165, y + 107, 118, MasteryUi.INK);
+        MasteryUi.text(g, Component.translatable("mastery.progress.exact", Math.round(state.count.value(now)), state.threshold()), x + 165, y + 120, 118, MasteryUi.MUTED);
+        MasteryUi.progress(g, x + 165, y + 132, 118, state.fraction(now));
+        if (v.milestone() == null) {
+            int ty = y + 140;
+            if (v.attackBonus() > 0) { MasteryUi.text(g, Component.translatable("mastery.bonus.short.attack", MasteryUi.percent(v.attackBonus())), x + 165, ty, 118, MasteryUi.MUTED); ty += 10; }
+            if (v.defenceBonus() > 0) { MasteryUi.text(g, Component.translatable("mastery.bonus.short.defence", MasteryUi.percent(v.defenceBonus())), x + 165, ty, 118, MasteryUi.MUTED); ty += 10; }
+            if (v.harvestBonus() > 0) { MasteryUi.text(g, Component.translatable("mastery.bonus.short.harvest", MasteryUi.percent(v.harvestBonus())), x + 165, ty, 118, MasteryUi.MUTED); ty += 10; }
+            if (ty == y + 140) MasteryUi.text(g, Component.translatable("mastery.bonus.short.none"), x + 165, ty, 118, MasteryUi.MUTED);
+        } else MasteryUi.text(g, v.collectionRequirement(), x + 165, y + 142, 118, MasteryUi.MUTED);
+        if (holding) MasteryUi.progress(g, hold.getX(), hold.getY() + hold.getHeight() - 2, hold.getWidth(), MasteryClient.researchProgress());
+    }
+    private void renderTooltip(GuiGraphics g, int mx, int my, long now) {
+        String key = ""; List<Component> lines = List.of();
+        for (var row : rows) if (row.visible && row.isMouseOver(mx, my)) { key = row.view.id(); lines = row.tooltip; break; }
+        if (key.isEmpty() && mx >= x + 163 && mx <= x + 284 && my >= y + 20 && my <= y + 182 && selected() != null) { key = selected; lines = detailTooltip; }
+        if (!key.equals(hoverKey)) { hoverKey = key; hoveredAt = now; }
+        boolean show = !key.isEmpty() && now - hoveredAt >= 350;
+        tooltipOpacity.target(show ? 1 : 0, now);
+        if (show) { lastTooltip = lines; tooltipX = mx; tooltipY = my; }
+        float alpha = (float) tooltipOpacity.value(now);
+        if (alpha > .01f && !lastTooltip.isEmpty()) {
+            journalTooltip(g, lastTooltip, tooltipX, tooltipY, alpha);
+        }
+    }
+    private final class Row extends InkButton {
+        EntryView view;
+        EntryView tooltipView;
+        List<Component> tooltip = List.of();
+        Row(int x, int y) { super(x, y, 128, 21, Component.empty(), () -> {}); }
+        @Override public void onPress() { stopHold(); MasteryScreen.this.selected = view.id(); refresh(); }
+        @Override protected void renderWidget(GuiGraphics g, int mx, int my, float dt) {
+            if (view == null) return;
+            selected = view.id().equals(MasteryScreen.this.selected); renderHover(g);
+            if (!view.equals(tooltipView)) { tooltipView = view; tooltip = MasteryUi.tooltip(view); }
+            var state = animate(view); long now = Util.getMillis(); state.tick(now);
+            MasteryUi.text(g, view.displayName(), getX() + 3, getY() + 2, view.tier() > 0 ? 100 : 121, view.discovered() ? MasteryUi.INK : MasteryUi.MUTED);
+            if (view.tier() > 0) MasteryUi.text(g, Component.literal(TrophyTier.label(view.tier())), getX() + 106, getY() + 2, 20, MasteryUi.ACCENT);
+            MasteryUi.progress(g, getX() + 3, getY() + 16, 121, state.fraction(now));
+        }
+    }
+    private static final class Motion {
+        EntryView target;
+        int rank;
+        final AnimatedValue count;
+        final AnimatedValue reveal;
+        long stage, highlighted;
+        Motion(EntryView view) { target = view; rank = view.tier(); count = new AnimatedValue(view.actions()); reveal = new AnimatedValue(view.tier() > 0 ? 1 : 0); }
+        void accept(EntryView v) {
+            if (v.equals(target)) return;
+            boolean advancing = target.tier() > rank && target.milestone() == null;
+            long now = Util.getMillis(); boolean next = v.tier() > rank && v.milestone() == null;
+            target = v; count.target(next ? Math.max(0, threshold()) : v.actions(), now); if (next && !advancing) stage = now;
+            reveal.target(v.tier() > 0 ? 1 : 0, now);
+            highlighted = now;
+        }
+        void tick(long now) {
+            if (MasteryClientConfig.ANIMATIONS.get() == MasteryClientConfig.Motion.OFF) {
+                rank = target.tier(); count.target(target.actions(), now); return;
+            }
+            while (rank < target.tier() && now - stage >= 220) {
+                rank++; stage += 220; highlighted = stage;
+                count.target(rank < target.tier() && target.milestone() == null ? threshold() : target.actions(), stage);
+            }
+        }
+        long threshold() {
+            if (target.milestone() != null) return target.required();
+            if (target.boss()) return rank >= MasteryClient.rules().levels() ? Math.max(1, target.actions()) : BossRules.required(rank + 1);
+            var rules = MasteryClient.rules();
+            if (rank == 0) return target.required();
+            return rules == null || rank >= rules.levels() ? Math.max(1, target.actions()) : rules.required(rank + 1);
+        }
+        double fraction(long now) {
+            long lower = 0;
+            var rules = MasteryClient.rules();
+            if (rank > 0 && target.milestone() == null && rules != null) lower = target.boss() ? BossRules.required(rank) : rank == 1 ? target.required() : rules.required(rank);
+            return target.nextThreshold() == 0 && rank >= target.tier() ? 1 : Math.clamp((count.value(now) - lower) / Math.max(1, threshold() - lower), 0, 1);
+        }
     }
 }

@@ -16,14 +16,6 @@ public final class CollectionMilestones {
         // Preserve existing global medal IDs and their saved ownership.
         public String id() { return PREFIX + (category.isEmpty() ? "" : "category/" + category.replace(':', '/') + "/") + tier + "/" + count; }
         public int grade() { return thresholds(count).size(); }
-        public int metalColor() {
-            int[] colors = {0xB77C47, 0x9AAAB6, 0xD1A340, 0x658BC4, 0xAE73B4, 0x499E98, 0xE5D4A2};
-            return colors[Math.min(colors.length - 1, grade() - 1)];
-        }
-        public int enamelColor() {
-            int[] colors = {0x607B52, 0x9C5547, 0x4A768A, 0x886391, 0xA3813D, 0x547A76};
-            return category.isEmpty() ? 0x685341 : colors[Math.floorMod(category.hashCode(), colors.length)];
-        }
     }
     public static Milestone parse(String id) {
         if (id == null || !id.startsWith(PREFIX)) return null;

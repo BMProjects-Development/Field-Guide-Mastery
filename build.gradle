@@ -146,6 +146,7 @@ if (providers.gradleProperty('masteryGameTests').isPresent()) {
 tasks.named('jar') {
     exclude 'org/bmp/fieldguidemastery/gametest/**'
     exclude 'data/fieldguidemastery/structure/empty.nbt'
+    exclude 'data/fieldguidemastery/fieldguide/**/mastery_qa.json'
 }
 
 // A missing property will result in an error. Properties are expanded using ${} Groovy notation.

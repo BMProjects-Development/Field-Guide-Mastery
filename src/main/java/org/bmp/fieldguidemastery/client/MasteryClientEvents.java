@@ -12,73 +12,50 @@ import org.bmp.fieldguidemastery.network.MasteryAction;
 import org.lwjgl.glfw.GLFW;
 
 public final class MasteryClientEvents {
-    public static void register(net.neoforged.bus.api.IEventBus modBus) {
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(MasteryClientEvents.class);
-        modBus.addListener(MasteryClientEvents::keys);
-        modBus.addListener(CharacterPreviewRenderer::register);
-    }
-    private static void keys(RegisterKeyMappingsEvent event) { event.register(OPEN); }
     public static final KeyMapping OPEN = new KeyMapping("key.mastery.collection", GLFW.GLFW_KEY_M, "key.categories.fieldguidemastery");
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
-        TrophyCelebration.tick();
-        while (OPEN.consumeClick()) {
-            if (Minecraft.getInstance().player != null) MasteryClient.request(MasteryAction.Action.OPEN, "");
-        }
+    public static void register(net.neoforged.bus.api.IEventBus modBus) {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(MasteryClientEvents.class); modBus.addListener(MasteryClientEvents::keys);
     }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { MasteryClient.clear(); }
-    @SubscribeEvent public static void breakSpeed(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed event) {
-        if (event.getEntity() == Minecraft.getInstance().player) event.setNewSpeed((float)(event.getNewSpeed()
-                * org.bmp.fieldguidemastery.progress.BuildRules.harvestMultiplier(BuildClient.medals(),
-                com.evandev.fieldguide.entry.EntryResolver.getEntryId(event.getState().getBlock()).toString())));
+    private static void keys(RegisterKeyMappingsEvent e) { e.register(OPEN); }
+    @SubscribeEvent public static void tick(ClientTickEvent.Post e) {
+        MasteryNotifications.tick();
+        while (OPEN.consumeClick()) if (Minecraft.getInstance().player != null && Minecraft.getInstance().screen == null)
+            MasteryClient.request(MasteryAction.Action.OPEN, "");
     }
-    @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre event) {
-        var screen = event.getScreen();
-        if (!(screen instanceof BookScreen || screen instanceof MasteryScreen || screen instanceof TrophyLevelsScreen
-                || screen instanceof TrophyComparisonScreen || screen instanceof TrophyInspectScreen || screen instanceof CoinGameScreen || screen instanceof TrickScreen || screen instanceof TrickCompanionScreen || screen instanceof BuildScreen || screen instanceof MedalRewardsScreen || screen instanceof MasteryHelpScreen)) return;
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { MasteryClient.clear(); }
+    @SubscribeEvent public static void breakSpeed(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed e) {
+        if (e.getEntity() == Minecraft.getInstance().player) e.setNewSpeed((float) (e.getNewSpeed() * (1 + MasteryClient.harvestBonus(e.getState().getBlock()))));
+    }
+    @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre e) {
+        var screen = e.getScreen(); if (!(screen instanceof BookScreen || screen instanceof MasteryScreen)) return;
         var focused = screen.getFocused();
         if (focused instanceof net.minecraft.client.gui.components.EditBox
                 || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextFieldWidget
                 || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextAreaWidget) return;
-        if (OPEN.matches(event.getKeyCode(), event.getScanCode())) {
-            MasteryClient.request(MasteryAction.Action.OPEN, ""); event.setCanceled(true);
+        if (OPEN.matches(e.getKeyCode(), e.getScanCode())) {
+            if (screen instanceof MasteryScreen) screen.onClose(); else MasteryClient.request(MasteryAction.Action.OPEN, "");
+            e.setCanceled(true);
         }
     }
-    @SubscribeEvent public static void screen(ScreenEvent.Init.Post event) {
-        if (!(event.getScreen() instanceof BookScreen)) return;
+    @SubscribeEvent public static void screen(ScreenEvent.Init.Post e) {
+        if (!(e.getScreen() instanceof BookScreen screen)) return;
         String selected = "";
-        if (event.getScreen() instanceof FieldGuideEntryScreen screen) {
-            var id = ClientFieldGuideManager.getEntryId(((EntryScreenAccessor) screen).mastery$getEntry());
+        if (screen instanceof FieldGuideEntryScreen entry) {
+            var id = ClientFieldGuideManager.getEntryId(((EntryScreenAccessor) entry).mastery$getEntry());
             if (id != null) selected = id.toString();
+            e.addListener(new GuideMasteryButton((screen.width - 300) / 2, (screen.height - 200) / 2, ((EntryScreenAccessor) entry).mastery$getEntry()));
         }
-        String entry = selected;
-        var screen = event.getScreen();
-        // Field Guide's book is centered at 300 x 200. Keep the tab on-screen at large GUI scales.
-        int bookRight = (screen.width - 300) / 2 + 300;
-        int bookTop = (screen.height - 200) / 2;
-        int x = Math.max(2, Math.min(screen.width - TrophyTabButton.WIDTH - 2, bookRight - 2));
-        int y = Math.max(2, Math.min(screen.height - TrophyTabButton.HEIGHT - 2, bookTop + 52));
-        event.addListener(new TrophyTabButton(x, y,
-                () -> MasteryClient.request(MasteryAction.Action.OPEN, entry)));
-        if (screen instanceof FieldGuideEntryScreen page) {
-            event.addListener(new GuideMasteryButton((screen.width - 300) / 2, bookTop,
-                    ((EntryScreenAccessor) page).mastery$getEntry()));
-        }
+        String id = selected;
+        int x = Math.max(0, Math.min(screen.width - 24, (screen.width + 300) / 2 - 3));
+        int y = Math.max(0, Math.min(screen.height - 24, (screen.height - 200) / 2 + 52));
+        e.addListener(new TrophyTabButton(x, y, () -> MasteryClient.request(MasteryAction.Action.OPEN, id)));
     }
-    @SubscribeEvent public static void render(ScreenEvent.Render.Pre event) {
-        for (var child : event.getScreen().children()) if (child instanceof GuideMasteryButton button) button.update();
+    @SubscribeEvent public static void before(ScreenEvent.Render.Pre e) {
+        for (var child : e.getScreen().children()) if (child instanceof GuideMasteryButton button) button.update();
     }
-    @SubscribeEvent public static void tooltip(ScreenEvent.Render.Post event) {
-        TrophyCelebration.render(event.getGuiGraphics(), event.getPartialTick());
-        if (!(event.getScreen() instanceof FieldGuideEntryScreen screen)) return;
-        for (var child : event.getScreen().children()) if (child instanceof GuideMasteryButton button
-                && button.visible && button.isMouseOver(event.getMouseX(), event.getMouseY())) {
-            var v = MasteryClient.entry(((EntryScreenAccessor) screen).mastery$getEntry());
-            if (v != null && v.tier() > 0) event.getGuiGraphics().renderComponentTooltip(Minecraft.getInstance().font,
-                    MasteryUi.tooltip(v), event.getMouseX(), event.getMouseY());
-        }
+    @SubscribeEvent public static void render(ScreenEvent.Render.Post e) { MasteryNotifications.render(e.getGuiGraphics()); }
+    @SubscribeEvent public static void hud(RenderGuiEvent.Post e) {
+        if (Minecraft.getInstance().screen == null) MasteryNotifications.render(e.getGuiGraphics());
     }
-    @SubscribeEvent public static void award(RenderGuiEvent.Post event) {
-        if (Minecraft.getInstance().screen == null)
-            TrophyCelebration.render(event.getGuiGraphics(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
-    }
+    private MasteryClientEvents() {}
 }

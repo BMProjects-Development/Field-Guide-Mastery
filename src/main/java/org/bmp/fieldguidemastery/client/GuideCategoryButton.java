@@ -20,6 +20,6 @@ public final class GuideCategoryButton extends InkButton {
     @Override protected void renderWidget(GuiGraphics g, int mx, int my, float dt) {
         g.blit(WIDGETS, getX(), getY(), 0, selected ? 168 : 144, 24, 24, 256, 256);
         g.blit(icon, getX() + 3 + (selected ? 1 : 0), getY() + 4, 0, 0, 16, 16, 16, 16);
-        if (isHoveredOrFocused()) corners(g, getX() + 1, getY() + 1, 22, 22, MasteryUi.ACCENT);
+        if (isHoveredOrFocused()) g.fill(getX() + 1, getY() + 1, getX() + 23, getY() + 23, 0x1865764C);
     }
 }

@@ -1,13 +1,13 @@
 # Field Guide: Mastery
 
-Исследуй существ и растения, собирай трофеи и подбирай медали для своего билда. Дополнение к **Field Guide** добавляет уровни мастерства, награды и интерактивную коллекцию.
+Исследуй мир через **Field Guide**, углубляй знания о существах и растениях и собирай виртуальные трофеи. Мастерство растёт от подходящих взаимодействий, а небольшие бонусы применяются автоматически.
 
-Нажми **M**, чтобы открыть коллекцию, затем **«Прокачка»**, чтобы надеть до шести медалей и осмотреть персонажа. Двойной щелчок и перетаскивание помогают собрать билд; правила доступны в справочнике **?**. Награды получаются в карточке каждой медали: первые уровни дают опыт и предметы, последние — титулы и префиксы. Медали можно вращать, рассматривать и использовать в мини-играх.
+Открой вкладку Mastery в Field Guide или нажми **M**. После обнаружения объекта выполни требования и удерживай кнопку завершения исследования. Дальнейшая практика открывает новые уровни.
 
-Установи Field Guide и Field Guide: Mastery на сервер и клиент. Для одиночной игры установи оба мода в свою сборку; необходимые зависимости указаны в метаданных мода.
+Установи дополнение и Field Guide на клиент и сервер. Трофеи хранятся в коллекции; предметы и слоты экипировки не нужны.
 
-[Руководство на русском](docs/ru_ru/guide.md) · [English guide](docs/en_us/guide.md) · [Сборка и проверки](CONTRIBUTING.md)
+[Руководство на русском](docs/ru_ru/guide.md) · [English guide](docs/en_us/guide.md) · [История изменений](changelogs/README.md) · [Сборка и проверки](CONTRIBUTING.md)
 
----
+Для сообщения о проблеме приложи журнал игры и описание действий, после которых она возникла.
 
-Research creatures and plants, earn trophies, and equip six medals to shape your build. Press **M → Mastery** to inspect your character and review bonuses; double-click or drag medals to equip them. Claim rewards from each medal's own card. Early ranks grant items and XP; later ranks unlock titles and prefixes. Open **?** for the handbook. Requires Field Guide on both client and server.
+Explore with **Field Guide**, deepen your knowledge through practice, and collect virtual research trophies. Press **M** or use the book's Mastery bookmark. Hold to complete prepared research; further interactions improve mastery and apply small passive bonuses automatically. Install the addon and Field Guide on both client and server.

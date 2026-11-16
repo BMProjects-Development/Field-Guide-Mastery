@@ -63,13 +63,12 @@ class CollectionMilestonesTest {
         assertEquals(List.of(0,1,1,0), counts.get("guide:monsters"));
         assertEquals(counts, CollectionMilestones.countByScope(groups, progress, new int[]{10,25}), "Cache equality must compare counters, not array identities");
     }
-    @Test void medalAppearanceVariesByCountAndCategoryIndependentlyOfRequiredTrophyRank() {
+    @Test void collectionGoalsKeepTheirIdentityIndependentlyOfRequiredTrophyRank() {
         var ten = new CollectionMilestones.Milestone("guide:animals",1,10);
         var fifty = new CollectionMilestones.Milestone("guide:animals",1,50);
         var tenHighRank = new CollectionMilestones.Milestone("guide:animals",7,10);
-        assertNotEquals(ten.metalColor(), fifty.metalColor()); assertTrue(ten.grade() < fifty.grade());
-        assertEquals(ten.metalColor(), tenHighRank.metalColor());
-        assertEquals(ten.enamelColor(), tenHighRank.enamelColor());
-        assertNotEquals(ten.enamelColor(), new CollectionMilestones.Milestone("guide:monsters",1,10).enamelColor());
+        assertTrue(ten.grade() < fifty.grade());
+        assertNotEquals(ten.id(), tenHighRank.id());
+        assertNotEquals(ten.id(), new CollectionMilestones.Milestone("guide:monsters",1,10).id());
     }
 }

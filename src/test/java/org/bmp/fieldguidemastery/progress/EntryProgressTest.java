@@ -5,6 +5,19 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EntryProgressTest {
+    @Test void aliasesMergeFactsWithoutDoubleCountingActionsOrResettingDates() {
+        var canonical = new EntryProgress(); canonical.actions = 25; canonical.researchedAt = 200; canonical.earnedTier = 3;
+        var alias = new EntryProgress(); alias.discovered = true; alias.actions = 10; alias.researchedAt = 100; alias.earnedTier = 4;
+        alias.variants.add("warm"); canonical.variants.add("cold");
+        canonical.merge(alias); canonical.merge(alias);
+        assertEquals(25, canonical.actions); assertEquals(100, canonical.researchedAt); assertEquals(4, canonical.earnedTier);
+        assertTrue(canonical.discovered); assertEquals(java.util.Set.of("warm", "cold"), canonical.variants);
+    }
+    @Test void earnedRanksCannotBeLostWhenThresholdsIncrease() {
+        var p = new EntryProgress(); p.discovered = true; p.researchedAt = 1; p.actions = 25; p.earnedTier = 3;
+        assertEquals(3, p.tier(new int[]{100, 1000}));
+        p.actions = 1000; assertEquals(3, p.tier(new int[]{100, 1000}));
+    }
     private final int[] thresholds = {10,25,50,100,250,500};
     @Test void practiceRequiresDiscoveryAndIncludesTheFirstThreeKills() {
         EntryProgress p = new EntryProgress();

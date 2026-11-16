@@ -22,18 +22,23 @@ public final class ProgressStore {
         Path path = directory.resolve(uuid + ".json");
         if (!Files.exists(path)) return new PlayerProgress();
         try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            PlayerProgress data = GSON.fromJson(reader, PlayerProgress.class);
-            if (data == null || data.schemaVersion != 1 || data.entries == null)
+            var json = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
+            int version = json.has("schemaVersion") ? json.get("schemaVersion").getAsInt() : 1;
+            PlayerProgress data = GSON.fromJson(json, PlayerProgress.class);
+            if (data == null || version < 1 || version > 2 || data.entries == null)
                 throw new IOException("Unsupported or invalid mastery save");
             for (var entry : data.entries.entrySet()) {
                 EntryProgress p = entry.getValue();
-                if (p == null || p.actions < 0 || p.researchedAt < 0 || p.variants == null)
+                if (p == null || p.actions < 0 || p.researchedAt < 0 || p.earnedTier < 0 || p.variants == null)
                     throw new IOException("Invalid entry " + entry.getKey());
             }
-            if (data.equippedMedals == null || data.equippedMedals.size() != BuildRules.SLOTS
-                    || data.equippedMedals.stream().anyMatch(Objects::isNull) || data.claimedRewards == null
-                    || data.claimedRewards.values().stream().anyMatch(v -> v == null || v < 0)
-                    || data.title == null || data.prefix == null) throw new IOException("Invalid build save");
+            if (version == 1) {
+                Path backup = directory.resolve(uuid + ".v1.bak");
+                if (!Files.exists(backup)) Files.copy(path, backup);
+                data.schemaVersion = 2;
+                data.migrateDiscovery = true;
+                dirty.add(uuid);
+            }
             return data;
         } catch (Exception e) {
             readOnly.add(uuid);
@@ -57,5 +62,5 @@ public final class ProgressStore {
         } catch (IOException e) { LogUtils.getLogger().error("Cannot save mastery for {}", uuid, e); return false; }
     }
     public void saveAll() { for (UUID uuid : List.copyOf(dirty)) save(uuid); }
-    public void unload(UUID uuid) { save(uuid); if (!dirty.contains(uuid)) loaded.remove(uuid); }
+    public void unload(UUID uuid) { save(uuid); if (!dirty.contains(uuid)) { loaded.remove(uuid); readOnly.remove(uuid); } }
 }
