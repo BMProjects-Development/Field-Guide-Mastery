@@ -1,0 +1,65 @@
+name: Gradle build
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Publish the tested package directly from this runner
+        type: boolean
+        default: false
+
+# Permissions are inherited from the caller: CI is read-only; releases can write.
+jobs:
+  build:
+    name: Build, test and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: ${{ inputs.publish && format('publish-{0}', github.repository) || format('build-{0}-{1}', github.workflow, github.ref) }}
+      cancel-in-progress: ${{ !inputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69 # v6
+        with:
+          cache-provider: basic
+      - name: Check release automation and metadata
+        run: |
+          node --test .github/scripts/release.test.mjs
+          node .github/scripts/release.mjs validate
+      - name: Build, run unit tests and package
+        run: bash ./gradlew --no-daemon --stacktrace clean build releaseBundle
+      - name: Stage current version
+        run: node .github/scripts/release.mjs stage
+      - name: Publish tested version
+        if: inputs.publish
+        run: node .github/scripts/release.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # These uploads are optional; an exhausted Actions quota must not fail CI.
+      - name: Upload CI deliverables (optional)
+        if: ${{ !inputs.publish }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mod-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - name: Upload test reports (optional)
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/reports/tests/
+            build/test-results/
+          if-no-files-found: ignore
+          retention-days: 1
