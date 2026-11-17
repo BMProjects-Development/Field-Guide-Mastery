@@ -6,9 +6,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TrophyRulesTest {
     @Test void passiveHarvestIsBoundedAndDisablingBonusesDisablesAllKinds() {
-        var rules = new TrophyRules(3, List.of(10, 25), .05, .04, .05, 8, true);
+        var rules = new TrophyRules(3, List.of(10, 25), .05, .04, .05, true);
         assertEquals(0, rules.harvestBonus(1)); assertEquals(.05, rules.harvestBonus(999));
-        var disabled = new TrophyRules(3, List.of(10, 25), .05, .04, .05, 8, false);
+        var disabled = new TrophyRules(3, List.of(10, 25), .05, .04, .05, false);
         assertEquals(0, disabled.bonus(3, false, false)); assertEquals(0, disabled.bonus(3, false, true));
         assertEquals(0, disabled.harvestBonus(3));
     }

@@ -18,11 +18,14 @@ import java.util.*;
 /** Native advancements are generated after Field Guide has resolved the installed pack catalog. */
 public final class MasteryAdvancements {
     private static final Map<ResourceLocation, AdvancementHolder> GENERATED = new LinkedHashMap<>();
+    private static final Map<ResourceLocation, AdvancementHolder> INSTALLED = new HashMap<>();
+    private static final Map<String, String> COLLECTION_PARENTS = new HashMap<>();
     private static final String CRITERION = "earned";
-    public static void clear() { GENERATED.clear(); }
+    public static void clear() { GENERATED.clear(); INSTALLED.clear(); COLLECTION_PARENTS.clear(); }
     private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("fieldguidemastery", path); }
 
     public static void rebuild(MinecraftServer server, int levels, List<CollectionMilestones.Milestone> goals) {
+        GENERATED.clear(); COLLECTION_PARENTS.clear();
         add("root", null, Items.BOOK, Component.translatable("mastery.advancement.root"),
                 Component.translatable("mastery.advancement.root.description"), false, false);
         add("first_mob", "root", Items.SPYGLASS, Component.translatable("mastery.advancement.first_mob"),
@@ -36,8 +39,11 @@ public final class MasteryAdvancements {
                     Component.translatable("mastery.advancement.kills.description", goal), false, true);
             parent = path;
         }
-        for (var def : GuideCatalog.all()) ensureEntry(def.id().toString(), Component.translatable(def.nameKey()), def.plant(), levels);
-        for (var goal : goals) ensureCollection(goal, collectionName(goal));
+        for (var def : GuideCatalog.all().stream().sorted(Comparator.comparing(d -> d.id().toString())).toList())
+            ensureEntry(def.id().toString(), Component.translatable(def.nameKey()), def.plant(), levels);
+        for (var goal : goals.stream().sorted(Comparator.comparing(CollectionMilestones.Milestone::category)
+                .thenComparingInt(CollectionMilestones.Milestone::tier).thenComparingInt(CollectionMilestones.Milestone::count)).toList())
+            ensureCollection(goal, collectionName(goal));
         install(server);
     }
 
@@ -52,8 +58,9 @@ public final class MasteryAdvancements {
     }
 
     private static boolean ensureEntry(String entry, Component name, boolean plant, int levels) {
+        String root = ensureCategory(entryCategory(entry));
         String parent = AdvancementMilestones.discovery(entry);
-        boolean changed = add(parent, "root", plant ? Items.WHEAT : Items.SPYGLASS,
+        boolean changed = add(parent, root, plant ? Items.WHEAT : Items.SPYGLASS,
                 Component.translatable("mastery.advancement.discovery", name),
                 Component.translatable("mastery.advancement.discovery.description", name), true, true);
         for (int rank = 1; rank <= levels; rank++) {
@@ -65,6 +72,25 @@ public final class MasteryAdvancements {
         return changed;
     }
 
+    private static String entryCategory(String entry) {
+        var def = GuideCatalog.find(ResourceLocation.tryParse(entry));
+        return def == null ? "fieldguidemastery:other" : AdvancementMilestones.category(def.categories(), def.boss());
+    }
+    private static String ensureCategory(String category) {
+        String root = AdvancementMilestones.categoryRoot(category);
+        var nativeCategory = ServerFieldGuideManager.getInstance().getCategories().get(ResourceLocation.parse(category));
+        Component name = Component.translatable(nativeCategory == null ? "mastery.advancement.other" : nativeCategory.getTranslationKey());
+        ItemLike icon = switch (category) {
+            case "fieldguide:bosses" -> Items.DRAGON_HEAD;
+            case "fieldguide:monsters" -> Items.IRON_SWORD;
+            case "fieldguide:plants" -> Items.WHEAT;
+            default -> Items.SPYGLASS;
+        };
+        add(root, null, icon, Component.translatable("mastery.advancement.category", name),
+                Component.translatable("mastery.advancement.category.description", name), false, false);
+        return root;
+    }
+
     private static Component collectionName(CollectionMilestones.Milestone goal) {
         var category = goal.category().isEmpty() ? null : ServerFieldGuideManager.getInstance().getCategories().get(ResourceLocation.parse(goal.category()));
         Component scope = Component.translatable(goal.category().isEmpty() ? "mastery.medal.global"
@@ -72,16 +98,27 @@ public final class MasteryAdvancements {
         return Component.translatable("mastery.advancement.collection", goal.count(), TrophyTier.label(goal.tier()), scope);
     }
     private static boolean ensureCollection(CollectionMilestones.Milestone goal, Component name) {
-        return add(AdvancementMilestones.collection(goal.id()), "first_trophy", Items.BOOK, name,
+        String path = AdvancementMilestones.collection(goal.id());
+        if (GENERATED.containsKey(id(path))) return false;
+        String root = goal.category().isEmpty() ? "first_trophy" : ensureCategory(goal.category());
+        String scope = goal.category() + "/" + goal.tier();
+        boolean changed = add(path, COLLECTION_PARENTS.getOrDefault(scope, root), Items.BOOK, name,
                 Component.translatable("mastery.advancement.collection.description"), true, true);
+        COLLECTION_PARENTS.put(scope, path);
+        return changed;
     }
 
     private static void install(MinecraftServer server) {
         var manager = server.getAdvancements();
         Map<ResourceLocation, AdvancementHolder> all = new LinkedHashMap<>();
-        for (var advancement : manager.getAllAdvancements()) all.put(advancement.id(), advancement);
+        for (var advancement : manager.getAllAdvancements()) {
+            // Replace only definitions we installed; retain explicit datapack overrides, including on reload.
+            if (INSTALLED.get(advancement.id()) != advancement) all.put(advancement.id(), advancement);
+        }
         // Explicit datapack definitions take precedence over generated defaults.
         GENERATED.forEach(all::putIfAbsent);
+        INSTALLED.clear();
+        GENERATED.forEach((key, value) -> { if (all.get(key) == value) INSTALLED.put(key, value); });
         var tree = new AdvancementTree(); tree.addAll(all.values());
         for (var root : tree.roots()) if (root.holder().value().display().isPresent()) TreeNodePosition.run(root);
         for (var player : server.getPlayerList().getPlayers()) player.getAdvancements().save();
@@ -98,9 +135,11 @@ public final class MasteryAdvancements {
             if (entry.tier() == 0) return;
             if (ensureCollection(goal, collectionName(goal))) install(player.getServer());
             grant(player, "root"); grant(player, "first_trophy"); grant(player, AdvancementMilestones.collection(entry.id()));
+            if (!goal.category().isEmpty()) grant(player, AdvancementMilestones.categoryRoot(goal.category()));
         } else {
             if (!entry.discovered()) return;
             if (ensureEntry(entry.id(), Component.translatable(entry.nameKey()), entry.plant(), entry.tier())) install(player.getServer());
+            grant(player, AdvancementMilestones.categoryRoot(entryCategory(entry.id())));
             for (String path : AdvancementMilestones.entry(entry.id(), entry.plant(), true, entry.tier())) grant(player, path);
         }
     }

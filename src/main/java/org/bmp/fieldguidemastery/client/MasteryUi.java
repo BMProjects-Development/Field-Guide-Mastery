@@ -42,8 +42,7 @@ public final class MasteryUi {
         g.fill(x, y, x + (int) Math.round(width * Math.clamp(fraction, 0, 1)), y + 3, alpha(ACCENT));
     }
     public static Component status(EntryView v) {
-        return Component.translatable(!v.discovered() ? "mastery.status.unknown" : v.researchedAt() > 0 ? "mastery.status.researched"
-                : v.actions() >= v.required() ? "mastery.status.ready" : "mastery.status.practicing");
+        return Component.translatable(!v.discovered() ? "mastery.status.unknown" : v.researchedAt() > 0 ? "mastery.status.researched" : "mastery.status.practicing");
     }
     public static Component action(EntryView v) { return Component.translatable("mastery.action." + v.interaction()); }
     public static List<Component> tooltip(EntryView v) {
@@ -60,10 +59,6 @@ public final class MasteryUi {
             if (v.researchedAt() > 0 && v.milestone() == null)
                 lines.add(Component.translatable("mastery.next_rank", TrophyTier.label(v.tier() + 1), v.nextThreshold()));
         } else lines.add(Component.translatable("mastery.maximum"));
-        if (v.milestone() == null && v.researchedAt() == 0) {
-            var rules = MasteryClient.rules();
-            if (rules != null) lines.add(Component.translatable("mastery.hold_hint", rules.researchSeconds()));
-        }
         appendBonuses(lines, v);
         return lines;
     }

@@ -16,19 +16,19 @@ class TrophyPacketsTest {
     @Test void progressAndRewardsPreserveCanonicalIdentityLargeCountsAndCareActions() {
         for (var view : List.of(mob, plant, new EntryView("entity:minecraft/wither", "entity:minecraft/wither", "entity.minecraft.wither",
                 false, 1, 123, 0, 1, 3, 0, 0, true, true))) {
-            roundTrip(MasterySnapshot.CODEC, new MasterySnapshot(UUID.randomUUID(), "Explorer", true, true, view.id(), view.id(), 80, 160, List.of(view)));
+            roundTrip(MasterySnapshot.CODEC, new MasterySnapshot(UUID.randomUUID(), "Explorer", true, true, view.id(), List.of(view)));
             roundTrip(TrophyEarnedPacket.CODEC, new TrophyEarnedPacket(view, true));
             roundTrip(TrophyEarnedPacket.CODEC, new TrophyEarnedPacket(view, false));
             roundTrip(TrophyEarnedPacket.CODEC, new TrophyEarnedPacket(view, false, true));
         }
     }
-    @Test void onlyResearchCollectionAndTextSharingActionsRemain() {
+    @Test void onlyOpeningAndTextSharingActionsRemain() {
         for (var action : MasteryAction.Action.values()) roundTrip(MasteryAction.CODEC, new MasteryAction(action, mob.id()));
-        assertEquals(Set.of("OPEN", "RESEARCH", "SHARE", "CANCEL", "KEEP_ALIVE", "COMPLETE"),
+        assertEquals(Set.of("OPEN", "SHARE"),
                 Arrays.stream(MasteryAction.Action.values()).map(Enum::name).collect(java.util.stream.Collectors.toSet()));
     }
     @Test void customRulesAndNativeCategoryResourcesSurviveCatalogPaging() {
-        var rules = new TrophyRules(5, List.of(20, 100, 700), .08, .03, .07, 9, false);
+        var rules = new TrophyRules(5, List.of(20, 100, 700), .08, .03, .07, false);
         var category = new MasteryCatalog.CategoryView("pack:animals", "category.pack.animals", -2, "fieldguide:textures/gui/icons/book.png");
         var def = new TrophyDefinition(mob.id(), mob.target(), mob.nameKey(), false, List.of(category.id()));
         roundTrip(MasteryCatalog.CODEC, new MasteryCatalog(true, false, rules, List.of(category), Collections.nCopies(64, def)));
@@ -44,7 +44,7 @@ class TrophyPacketsTest {
         var buffer = new FriendlyByteBuf(Unpooled.buffer());
         try {
             buffer.writeUUID(UUID.randomUUID()); buffer.writeUtf("a"); buffer.writeBoolean(true); buffer.writeBoolean(false);
-            buffer.writeUtf(""); buffer.writeUtf(""); buffer.writeVarInt(0); buffer.writeVarInt(0); buffer.writeVarInt(65);
+            buffer.writeUtf(""); buffer.writeVarInt(65);
             assertThrows(IllegalArgumentException.class, () -> MasterySnapshot.CODEC.decode(buffer));
         } finally { buffer.release(); }
     }

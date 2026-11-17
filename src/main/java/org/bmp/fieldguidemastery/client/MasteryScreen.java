@@ -16,7 +16,6 @@ import net.minecraft.network.chat.Component;
 import org.bmp.fieldguidemastery.config.MasteryClientConfig;
 import org.bmp.fieldguidemastery.network.*;
 import org.bmp.fieldguidemastery.progress.*;
-import org.lwjgl.glfw.GLFW;
 import java.util.*;
 
 /** Two native-sized Field Guide pages: a paged collection and the selected entry's research. */
@@ -36,11 +35,10 @@ public final class MasteryScreen extends JournalScreen {
     private String selected, category = "", query = "", hoverKey = "";
     private Filter filter = Filter.ALL;
     private EditBox search;
-    private InkButton hold, share, guide, filterButton, intro;
+    private InkButton share, guide, filterButton, intro;
     private Button previous, next, categoryPrevious, categoryNext;
-    private int x, y, page, categoryPage, pulses;
-    private long revision = -1, opened, hoveredAt, holdSent;
-    private boolean holding, keyboardHold, waitingForStart;
+    private int x, y, page, categoryPage;
+    private long revision = -1, opened, hoveredAt;
     private CollectionStats stats = new CollectionStats(0, 0, 0, 0, 0);
     private final AnimatedValue collectionProgress = new AnimatedValue(0), tooltipOpacity = new AnimatedValue(0);
     private List<Component> lastTooltip = List.of();
@@ -66,7 +64,6 @@ public final class MasteryScreen extends JournalScreen {
         next = addRenderableWidget(new PageTurnButton(x + 128, y + 168, 16, 16, ClientConstants.NEXT_PAGE_SPRITES, b -> { page++; refresh(); }));
         previous.setTooltip(Tooltip.create(Component.translatable("mastery.previous")));
         next.setTooltip(Tooltip.create(Component.translatable("mastery.next")));
-        hold = addRenderableWidget(new InkButton(x + 164, y + 165, 120, 17, Component.translatable("mastery.hold"), () -> {}));
         share = addRenderableWidget(new InkButton(x + 164, y + 165, 60, 17, Component.translatable("mastery.share"),
                 () -> MasteryClient.request(MasteryAction.Action.SHARE, selected)));
         guide = addRenderableWidget(new InkButton(x + 225, y + 165, 59, 17, Component.translatable("mastery.guide"), this::openGuide));
@@ -121,10 +118,7 @@ public final class MasteryScreen extends JournalScreen {
         var v = selected();
         if (v != null) { animate(v); detailTooltip = MasteryUi.tooltip(v); }
         else detailTooltip = List.of();
-        hold.visible = v != null && v.discovered() && v.milestone() == null && v.researchedAt() == 0;
-        hold.active = hold.visible && v.actions() >= v.required();
-        share.visible = v != null && v.tier() > 0; guide.visible = v != null && v.discovered() && v.milestone() == null && !hold.visible;
-        if (holding && (!hold.active || v == null)) stopHold();
+        share.visible = v != null && v.tier() > 0; guide.visible = v != null && v.discovered() && v.milestone() == null;
         var rules = MasteryClient.rules();
         stats = CollectionStats.of(MasteryClient.catalog(), MasteryClient.entries(owner), rules == null ? 1 : rules.levels());
         collectionProgress.target(stats.total() == 0 ? 0 : stats.unlocked() / (double) stats.total(), Util.getMillis());
@@ -140,48 +134,9 @@ public final class MasteryScreen extends JournalScreen {
         var category = ClientFieldGuideManager.getInstance().getCategoryForEntry(entry);
         if (category != null) minecraft.setScreen(new FieldGuideEntryScreen(new FieldGuideCategoryScreen(category), entry));
     }
-    @Override public void tick() {
-        if (holding && !minecraft.isWindowActive()) stopHold();
-        if (holding) {
-            var v = selected(); if (v == null || !hold.active) { stopHold(); return; }
-            boolean active = MasteryClient.activeResearch().equals(selected);
-            if (active) waitingForStart = false;
-            if (!active && !waitingForStart) { stopHold(); return; }
-            if (waitingForStart && Util.getMillis() - holdSent > 3000) { stopHold(); return; }
-            if (++pulses % 5 == 0) MasteryClient.request(MasteryAction.Action.KEEP_ALIVE, selected);
-            if (active && MasteryClient.researchProgress() >= 1 && pulses % 5 == 0) MasteryClient.request(MasteryAction.Action.COMPLETE, selected);
-        }
-    }
-    private void startHold(boolean keyboard) {
-        if (!hold.visible || !hold.active || holding) return;
-        holding = true; keyboardHold = keyboard; waitingForStart = true; pulses = 0; holdSent = Util.getMillis();
-        MasteryClient.request(MasteryAction.Action.RESEARCH, selected);
-    }
-    private void stopHold() {
-        if (holding) MasteryClient.request(MasteryAction.Action.CANCEL, selected);
-        holding = keyboardHold = waitingForStart = false;
-    }
-    @Override protected boolean clickJournal(double mx, double my, int button) {
-        if (button == 0 && hold.visible && hold.active && hold.isMouseOver(mx, my)) { startHold(false); setFocused(hold); return true; }
-        return super.clickJournal(mx, my, button);
-    }
-    @Override protected boolean releaseJournal(double mx, double my, int button) {
-        if (button == 0 && !keyboardHold) stopHold(); return super.releaseJournal(mx, my, button);
-    }
-    @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
-        if ((key == GLFW.GLFW_KEY_SPACE || key == GLFW.GLFW_KEY_ENTER) && getFocused() == hold) { startHold(true); return true; }
-        return super.keyPressed(key, scanCode, modifiers);
-    }
-    @Override public boolean keyReleased(int key, int scanCode, int modifiers) {
-        if (keyboardHold && (key == GLFW.GLFW_KEY_SPACE || key == GLFW.GLFW_KEY_ENTER)) { stopHold(); return true; }
-        return super.keyReleased(key, scanCode, modifiers);
-    }
-    @Override protected boolean dragJournal(double mx, double my, int button, double dx, double dy) {
-        if (holding && !keyboardHold && !hold.isMouseOver(mx, my)) stopHold(); return super.dragJournal(mx, my, button, dx, dy);
-    }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void onClose() { minecraft.setScreen(parent); }
-    @Override public void removed() { stopHold(); visuals.clear(); motion.clear(); }
+    @Override public void removed() { visuals.clear(); motion.clear(); }
     @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
         if (revision != MasteryClient.revision()) refresh();
         long now = Util.getMillis(); float alpha = AnimatedValue.fade(now - opened, 200);
@@ -199,7 +154,6 @@ public final class MasteryScreen extends JournalScreen {
             } else if (entries.isEmpty()) MasteryUi.text(g, Component.translatable("mastery.empty"), x + 18, y + 84, 126, MasteryUi.MUTED);
             if (!intro.visible) MasteryUi.text(g, Component.translatable("mastery.page", page + 1, Math.max(1, (entries.size() + rows.length - 1) / rows.length)), x + 53, y + 172, 72, MasteryUi.MUTED);
             super.renderJournal(g, mx, my, dt);
-            if (holding && !keyboardHold && !hold.isMouseOver(mx, my)) stopHold();
         } finally { g.flush(); g.setColor(1, 1, 1, 1); MasteryUi.opacity(1); }
         renderTooltip(g, mx, my, now);
     }
@@ -230,7 +184,6 @@ public final class MasteryScreen extends JournalScreen {
             if (v.harvestBonus() > 0) { MasteryUi.text(g, Component.translatable("mastery.bonus.short.harvest", MasteryUi.percent(v.harvestBonus())), x + 165, ty, 118, MasteryUi.MUTED); ty += 10; }
             if (ty == y + 140) MasteryUi.text(g, Component.translatable("mastery.bonus.short.none"), x + 165, ty, 118, MasteryUi.MUTED);
         } else MasteryUi.text(g, v.collectionRequirement(), x + 165, y + 142, 118, MasteryUi.MUTED);
-        if (holding) MasteryUi.progress(g, hold.getX(), hold.getY() + hold.getHeight() - 2, hold.getWidth(), MasteryClient.researchProgress());
     }
     private void renderTooltip(GuiGraphics g, int mx, int my, long now) {
         String key = ""; List<Component> lines = List.of();
@@ -250,7 +203,7 @@ public final class MasteryScreen extends JournalScreen {
         EntryView tooltipView;
         List<Component> tooltip = List.of();
         Row(int x, int y) { super(x, y, 128, 21, Component.empty(), () -> {}); }
-        @Override public void onPress() { stopHold(); MasteryScreen.this.selected = view.id(); refresh(); }
+        @Override public void onPress() { MasteryScreen.this.selected = view.id(); refresh(); }
         @Override protected void renderWidget(GuiGraphics g, int mx, int my, float dt) {
             if (view == null) return;
             selected = view.id().equals(MasteryScreen.this.selected); renderHover(g);

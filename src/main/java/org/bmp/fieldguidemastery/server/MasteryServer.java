@@ -26,7 +26,6 @@ public final class MasteryServer {
     private static long tick;
     private static volatile boolean rebuild;
     private static int[] thresholds = {10, 25, 50, 100, 250, 500};
-    private static final Map<UUID, ResearchHold> RESEARCH = new HashMap<>();
     private static final Map<UUID, Long> REQUESTS = new HashMap<>(), SHARES = new HashMap<>();
     private static final Set<UUID> JOINS = new HashSet<>();
     private static List<CollectionMilestones.Milestone> goals = List.of();
@@ -45,7 +44,7 @@ public final class MasteryServer {
     }
     public static void stop() {
         if (store != null) store.saveAll();
-        store = null; RESEARCH.clear(); REQUESTS.clear(); SHARES.clear(); JOINS.clear(); COUNTS.clear();
+        store = null; REQUESTS.clear(); SHARES.clear(); JOINS.clear(); COUNTS.clear();
         GuideCatalog.clear(); MasteryAdvancements.clear(); groups = Map.of(); goals = List.of(); interactions = Map.of(); restoringPlayer = null; tick = 0;
     }
     public static void reload() { rebuild = true; }
@@ -63,10 +62,9 @@ public final class MasteryServer {
         player.refreshDisplayName(); player.refreshTabListName();
     }
     public static void leave(ServerPlayer player) {
-        UUID id = player.getUUID(); RESEARCH.remove(id); REQUESTS.remove(id); SHARES.remove(id); JOINS.remove(id); COUNTS.remove(id);
+        UUID id = player.getUUID(); REQUESTS.remove(id); SHARES.remove(id); JOINS.remove(id); COUNTS.remove(id);
         if (store != null) store.unload(id);
     }
-    public static void cancel(ServerPlayer player) { if (RESEARCH.remove(player.getUUID()) != null) syncResearch(player); }
     public static void tick(MinecraftServer server) {
         if (store == null) return;
         tick++;
@@ -86,7 +84,7 @@ public final class MasteryServer {
             groups = CollectionMilestones.group(membership);
             goals = CollectionMilestones.generate(groups, thresholds.length + 1); COUNTS.clear();
             MasteryAdvancements.rebuild(server, thresholds.length + 1, goals);
-            RESEARCH.clear(); rebuild = false;
+            rebuild = false;
             for (ServerPlayer p : server.getPlayerList().getPlayers()) JOINS.add(p.getUUID());
         }
         for (var iterator = JOINS.iterator(); iterator.hasNext();) {
@@ -94,12 +92,6 @@ public final class MasteryServer {
             if (p != null && FieldGuideProgressManager.getInstance().getProgress(p) != null) {
                 if (!store.writable(p.getUUID())) p.displayClientMessage(Component.translatable("mastery.save_unavailable"), false);
                 reconcile(p); refreshCollection(p, false); restoreAdvancements(p); sync(p, p, false, ""); iterator.remove();
-            }
-        }
-        for (var iterator = RESEARCH.entrySet().iterator(); iterator.hasNext();) {
-            var e = iterator.next(); var p = server.getPlayerList().getPlayer(e.getKey());
-            if (p == null || !p.isAlive() || p.isSpectator() || !e.getValue().valid(tick, p.level().dimension().location().toString())) {
-                iterator.remove(); if (p != null) syncResearch(p);
             }
         }
         if (tick % 200 == 0) store.saveAll();
@@ -172,7 +164,12 @@ public final class MasteryServer {
         var guide = FieldGuideProgressManager.getInstance().getProgress(player);
         if (def == null || guide == null || !guide.isUnlocked(def.id())) return;
         var entry = data(player).entries.computeIfAbsent(def.id().toString(), key -> new EntryProgress());
-        if (!entry.discovered) { entry.discovered = true; changed(player, def.id()); }
+        boolean newlyDiscovered = !entry.discovered;
+        entry.discovered = true;
+        // Old saves can contain enough practice while waiting for the retired confirmation step.
+        boolean completed = entry.completeResearch(def.boss() ? 1 : MasteryConfig.PRACTICE.get(), System.currentTimeMillis());
+        if (completed) entry.earnedTier = tier(def, entry);
+        if (newlyDiscovered || completed) changed(player, def.id());
     }
     public static String interaction(GuideCatalog.Definition def) {
         String override = interactions.get(def.id().toString());
@@ -194,9 +191,12 @@ public final class MasteryServer {
             var entry = progress(player, id);
             if (entry == null) continue;
             int previous = tier(def, entry);
-            entry.recordAction(); entry.earnedTier = tier(def, entry);
+            entry.recordAction();
+            boolean completed = entry.completeResearch(def.boss() ? 1 : MasteryConfig.PRACTICE.get(), System.currentTimeMillis());
+            entry.earnedTier = tier(def, entry);
             changed(player, id);
-            if (entry.earnedTier > previous) celebrate(player, view(player, id, entry), previous == 0, previous);
+            if (completed) store.save(player.getUUID());
+            if (completed || entry.earnedTier > previous) celebrate(player, view(player, id, entry), previous == 0, previous);
         }
     }
     public static double bonus(ServerPlayer player, Entity target, boolean defence) {
@@ -218,44 +218,12 @@ public final class MasteryServer {
         if (store == null) return;
         UUID uuid = player.getUUID();
         ResourceLocation id = ResourceLocation.tryParse(packet.entry());
-        if (packet.action() == MasteryAction.Action.CANCEL) { cancel(player); return; }
-        if (packet.action() == MasteryAction.Action.KEEP_ALIVE) {
-            var hold = RESEARCH.get(uuid);
-            if (hold != null && hold.entry().equals(packet.entry())) hold.touch(tick);
-            return;
-        }
-        if (packet.action() == MasteryAction.Action.COMPLETE) { if (id != null) finish(player, id); return; }
         if (tick - REQUESTS.getOrDefault(uuid, -100L) < 4) return;
         REQUESTS.put(uuid, tick);
         switch (packet.action()) {
             case OPEN -> { reconcile(player); sync(player, player, true, id == null ? "" : id.toString()); }
-            case RESEARCH -> { if (id != null) begin(player, id); }
             case SHARE -> { if (id != null) share(player, id); }
-            default -> {}
         }
-    }
-    public static void begin(ServerPlayer player, ResourceLocation id) {
-        if (store == null || !store.writable(player.getUUID()) || !player.isAlive() || player.isSpectator() || RESEARCH.containsKey(player.getUUID())) return;
-        var def = GuideCatalog.find(id); var entry = def == null ? null : progress(player, def.id());
-        var guide = FieldGuideProgressManager.getInstance().getProgress(player);
-        if (entry == null || guide == null || !guide.isUnlocked(def.id()) || !entry.ready(def.boss() ? 1 : MasteryConfig.PRACTICE.get())) return;
-        RESEARCH.put(player.getUUID(), new ResearchHold(def.id().toString(), tick, MasteryConfig.RESEARCH_SECONDS.get() * 20,
-                player.level().dimension().location().toString()));
-        syncResearch(player);
-    }
-    private static void finish(ServerPlayer player, ResourceLocation id) {
-        var hold = RESEARCH.get(player.getUUID());
-        if (hold == null || !hold.entry().equals(id.toString()) || !hold.complete(tick, player.level().dimension().location().toString())
-                || !player.isAlive() || !store.writable(player.getUUID())) return;
-        RESEARCH.remove(player.getUUID());
-        var def = GuideCatalog.find(id); var entry = def == null ? null : progress(player, def.id());
-        var guide = FieldGuideProgressManager.getInstance().getProgress(player);
-        if (entry == null || guide == null || !guide.isUnlocked(id) || !entry.ready(def.boss() ? 1 : MasteryConfig.PRACTICE.get())) { syncResearch(player); return; }
-        entry.researchedAt = Math.max(1, System.currentTimeMillis()); entry.earnedTier = tier(def, entry);
-        changed(player, id); store.save(player.getUUID()); celebrate(player, view(player, id, entry), true);
-    }
-    private static void celebrate(ServerPlayer player, EntryView entry, boolean first) {
-        celebrate(player, entry, first, 0);
     }
     private static void celebrate(ServerPlayer player, EntryView entry, boolean first, int previousTier) {
         boolean bonus = previousTier <= 1 && (entry.attackBonus() > 0 || entry.defenceBonus() > 0 || entry.harvestBonus() > 0);
@@ -279,7 +247,7 @@ public final class MasteryServer {
     }
     private static TrophyRules rules() {
         return new TrophyRules(MasteryConfig.PRACTICE.get(), Arrays.stream(thresholds).boxed().toList(), MasteryConfig.DAMAGE_CAP.get(),
-                MasteryConfig.DEFENCE_CAP.get(), MasteryConfig.HARVEST_CAP.get(), MasteryConfig.RESEARCH_SECONDS.get(), MasteryConfig.BONUSES.get());
+                MasteryConfig.DEFENCE_CAP.get(), MasteryConfig.HARVEST_CAP.get(), MasteryConfig.BONUSES.get());
     }
     private static EntryView view(ServerPlayer player, ResourceLocation id, EntryProgress entry) {
         var goal = CollectionMilestones.parse(id.toString());
@@ -333,7 +301,7 @@ public final class MasteryServer {
             if (current >= goal.count() && (entry == null || !entry.researched())) {
                 entry = new EntryProgress(); entry.discovered = true; entry.researchedAt = Math.max(1, System.currentTimeMillis()); entry.actions = current;
                 entry.earnedTier = goal.tier(); data(player).entries.put(goal.id(), entry); store.changed(player.getUUID());
-                if (announce) celebrate(player, collectionView(player, goal, counts), true);
+                if (announce) celebrate(player, collectionView(player, goal, counts), true, 0);
             }
             if (entry != null && entry.researched()) MasteryAdvancements.update(player, collectionView(player, goal, counts));
             changed.add(collectionView(player, goal, counts));
@@ -346,7 +314,6 @@ public final class MasteryServer {
         if (view != null) MasteryAdvancements.update(player, view);
         send(player, false, false, "", view == null ? List.of() : List.of(view)); refreshCollection(player, true);
     }
-    private static void syncResearch(ServerPlayer player) { send(player, false, false, "", List.of()); }
     public static void sync(ServerPlayer receiver, ServerPlayer owner, boolean open, String selected) {
         if (store == null || !receiver.equals(owner)) return;
         sendCatalog(receiver);
@@ -379,9 +346,8 @@ public final class MasteryServer {
     }
     private static void send(ServerPlayer player, boolean reset, boolean open, String selected, List<EntryView> entries) {
         if (!player.connection.hasChannel(MasterySnapshot.TYPE)) return;
-        var hold = RESEARCH.get(player.getUUID());
         PacketDistributor.sendToPlayer(player, new MasterySnapshot(player.getUUID(), player.getGameProfile().getName(), reset, open, selected,
-                hold == null ? "" : hold.entry(), hold == null ? 0 : hold.remaining(tick), hold == null ? 0 : hold.duration(), entries));
+                entries));
     }
     private MasteryServer() {}
 }

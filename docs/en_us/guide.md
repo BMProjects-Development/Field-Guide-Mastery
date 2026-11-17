@@ -14,7 +14,7 @@ Use the Mastery bookmark in the book, press **M**, or run `/mastery`. The progre
 
 After discovery, practice with the species. Monsters use kills; plants use harvesting; peaceful creatures use breeding, taming, shearing, milking, trading or repairing golems. Only server-confirmed actions count. Repeated empty clicks do not grant progress. Creative and spectator players do not gain practice.
 
-Three interactions normally prepare research. Hold the completion button for about eight seconds. Releasing it, moving away, closing the page or changing dimensions cancels confirmation. You can also focus the button with Tab and hold Space or Enter. Wait for the server's confirmation when it is under load.
+Three interactions normally complete research. Research unlocks immediately when requirements are met, even with the book closed. Further mastery levels and collection milestones also unlock automatically. Existing worlds keep accumulated actions: ready research completes on login without additional actions.
 
 Player-placed plants cannot be repeatedly placed and broken to farm progress. Mature cultivated crops remain harvestable; breaking immature crops does not grant practice.
 
@@ -22,7 +22,7 @@ Player-placed plants cannot be repeatedly placed and broken to farm progress. Ma
 
 Further interactions after research continue the same entry's count. The default thresholds are 10, 25, 50, 100, 250 and 500 actions. Server owners may adjust them.
 
-Bosses retain their separate thresholds: 3, 5, 10, 25, 50, 100 and 250 victories. The first victory discovers the entry through Field Guide and prepares research; the first trophy requires three victories and completed research.
+Bosses retain their separate thresholds: 3, 5, 10, 25, 50, 100 and 250 victories. The first victory discovers the entry through Field Guide and automatically completes research; the first trophy requires three victories.
 
 Bonuses are automatic and specific to the corresponding species or plant. Level I grants no extra power. Later levels gradually reach the default caps of 5% attack, 4% defence or 5% harvest speed. Harvest mastery changes speed, not drop quantities.
 
@@ -40,19 +40,21 @@ Collection milestones retain the existing achievements for researching multiple 
 
 ## Advancements
 
-The standard Minecraft advancements screen has a **Field Guide: Mastery** tab. Discover an entry or reach the first kill milestone to unlock it.
+The standard Minecraft advancements screen has a **Field Guide: Mastery** overview tab and separate **Mastery: …** tabs for Field Guide categories, including creatures, monsters, plants, bosses and pack-defined categories. Discover an entry or earn a category medal to reveal its tab.
+
+The overview contains first discoveries, the first trophy, cumulative kill milestones and global collection medals. Species discoveries, trophy ranks and category medals appear in their category tabs. Medals form sequential chains by trophy count. Each species has one stable home when it belongs to multiple categories; bosses use the boss tab.
 
 - Discovering your first creature grants **First encounter**. Every creature and plant discovery also has its own advancement.
 - Cumulative kill milestones are 5, 10, 25, 50, 100, 250, 500 and 1000 mobs. Server-confirmed deaths credited to the player count, including peaceful mobs and species not yet discovered in the book. Players, armor stands, cancelled deaths, creative mode and spectators do not count.
-- Your first trophy, each trophy at each rank, and collection milestones receive separate advancements. These follow actual Mastery progress, including research confirmation and the special boss thresholds.
+- Your first trophy, each trophy at each rank, and collection milestones receive separate advancements automatically with actual Mastery progress, including the special boss thresholds.
 
-Entry-specific advancements remain hidden until earned, preserving undiscovered species. Modded entries use Field Guide's catalog. Existing discoveries and trophies are credited automatically on login and data reload. The cumulative kill count survives restarts and starts with this version: the old practice counts cannot reconstruct a reliable total.
+Entry-specific advancements remain hidden until earned, preserving undiscovered species. Modded entries use Field Guide's catalog. Existing discoveries and trophies are credited automatically on login and data reload. Moving advancements between tabs retains their IDs and earned progress. The cumulative kill count survives restarts and starts with this version: the old practice counts cannot reconstruct a reliable total.
 
 ## Configuration
 
 The world's `serverconfig/fieldguidemastery-server.toml` controls progression:
 
-- `practiceActions`, `researchSeconds`, `trophyThresholds`: requirements and confirmation duration;
+- `practiceActions`, `trophyThresholds`: automatic research and mastery requirements;
 - `bonuses`: enable passive rewards;
 - `damageCap`, `defenceCap`, `harvestCap`: bonus caps;
 - `actionOverrides`: the interaction for a canonical Field Guide entry ID.
@@ -62,7 +64,7 @@ For example, `actionOverrides = ["entity:minecraft/cow=breed"]` restricts cow pr
 Client settings live independently in `config/fieldguidemastery-client.toml`:
 
 - `animations`: `FULL`, `REDUCED` or `OFF`;
-- `trophyNotices`, `levelNotices`, `readyNotices`: notification categories;
+- `trophyNotices`, `levelNotices`: notifications for earned trophies and levels;
 - `noticeMillis`: duration, default 3600 ms;
 - `visibleNotices`: simultaneous notices, default two;
 - `introSeen`: whether the introductory explanation has been dismissed.

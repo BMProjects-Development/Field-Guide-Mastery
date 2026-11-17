@@ -2,7 +2,6 @@ package org.bmp.fieldguidemastery.client;
 
 import com.evandev.fieldguide.client.ClientFieldGuideManager;
 import com.evandev.fieldguide.config.ServerConfig;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -16,9 +15,7 @@ public final class MasteryClient {
     private static final Map<String, MasteryCatalog.CategoryView> CATEGORIES = new LinkedHashMap<>(), PENDING_CATEGORIES = new LinkedHashMap<>();
     private static final Map<ResourceLocation, Double> HARVEST_BONUSES = new HashMap<>();
     private static TrophyRules rules;
-    private static long revision, updated;
-    private static String active = "";
-    private static int remaining, duration;
+    private static long revision;
     public static long revision() { return revision; }
     public static TrophyRules rules() { return rules; }
     public static Collection<TrophyDefinition> catalog() { return CATALOG.values(); }
@@ -50,20 +47,12 @@ public final class MasteryClient {
         var mc = Minecraft.getInstance(); if (mc.player == null || !mc.player.getUUID().equals(packet.owner())) return;
         if (packet.reset()) OWN.clear();
         if (packet.reset() || !packet.entries().isEmpty()) HARVEST_BONUSES.clear();
-        for (var v : packet.entries()) {
-            var previous = OWN.put(v.id(), v);
-            if (!packet.reset() && previous != null && previous.researchedAt() == 0 && previous.actions() < previous.required()
-                    && v.researchedAt() == 0 && v.actions() >= v.required() && v.milestone() == null) MasteryNotifications.ready(v);
-        }
-        active = packet.activeResearch(); remaining = packet.remainingTicks(); duration = packet.totalTicks(); updated = Util.getMillis(); revision++;
+        for (var v : packet.entries()) OWN.put(v.id(), v);
+        revision++;
         if (packet.open()) {
             var parent = mc.screen instanceof MasteryScreen page ? page.parent() : mc.screen;
             mc.setScreen(new MasteryScreen(packet.owner(), packet.ownerName(), packet.selected(), parent));
         }
-    }
-    public static String activeResearch() { return active; }
-    public static float researchProgress() {
-        return duration == 0 ? 0 : (float) Math.clamp(1 - (remaining - (Util.getMillis() - updated) / 50d) / duration, 0, 1);
     }
     public static void request(MasteryAction.Action action, String id) { PacketDistributor.sendToServer(new MasteryAction(action, id)); }
     public static double harvestBonus(Object block) {
@@ -79,7 +68,7 @@ public final class MasteryClient {
     }
     public static void clear() {
         OWN.clear(); CATALOG.clear(); PENDING.clear(); CATEGORIES.clear(); PENDING_CATEGORIES.clear(); HARVEST_BONUSES.clear();
-        MasteryNotifications.clear(); active = ""; remaining = duration = 0; rules = null; revision++;
+        MasteryNotifications.clear(); rules = null; revision++;
     }
     private MasteryClient() {}
 }

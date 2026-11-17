@@ -6,14 +6,13 @@ import java.util.List;
 public final class MasteryConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue BONUSES;
-    public static final ModConfigSpec.IntValue PRACTICE, RESEARCH_SECONDS;
+    public static final ModConfigSpec.IntValue PRACTICE;
     public static final ModConfigSpec.DoubleValue DAMAGE_CAP, DEFENCE_CAP, HARVEST_CAP;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> ACTION_OVERRIDES;
     public static final ModConfigSpec.ConfigValue<List<? extends Integer>> THRESHOLDS;
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         PRACTICE = b.translation("mastery.config.practiceActions").defineInRange("practiceActions", 3, 1, 10000);
-        RESEARCH_SECONDS = b.translation("mastery.config.researchSeconds").defineInRange("researchSeconds", 8, 1, 120);
         BONUSES = b.translation("mastery.config.bonuses").define("bonuses", true);
         DAMAGE_CAP = b.comment("Maximum extra damage against a researched species; 0.05 = 5%.")
                 .translation("mastery.config.damageCap").defineInRange("damageCap", 0.05, 0, 0.1);

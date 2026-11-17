@@ -10,7 +10,7 @@ import java.util.*;
 
 /** Bounded, deduplicated notices; no state survives disconnects and no rendering thread is created. */
 public final class MasteryNotifications {
-    private enum Kind { TROPHY, LEVEL, READY }
+    private enum Kind { TROPHY, LEVEL }
     private static final class Notice {
         final EntryView entry;
         final Kind kind;
@@ -21,8 +21,7 @@ public final class MasteryNotifications {
             this.entry = entry; this.kind = kind; this.bonus = bonus;
             title = Component.translatable("mastery.notice." + kind.name().toLowerCase(Locale.ROOT));
             name = entry.displayName();
-            detail = kind == Kind.READY ? Component.translatable("mastery.notice.open")
-                    : bonus ? Component.translatable("mastery.notice.rank_bonus", entry.tier())
+            detail = bonus ? Component.translatable("mastery.notice.rank_bonus", entry.tier())
                     : kind == Kind.LEVEL ? Component.translatable("mastery.notice.rank", entry.tier())
                     : entry.tier() == 0 ? Component.translatable("mastery.notice.boss_next", org.bmp.fieldguidemastery.progress.BossRules.required(1))
                     : Component.translatable("mastery.notice.trophy_rank", entry.tier());
@@ -34,16 +33,15 @@ public final class MasteryNotifications {
     public static void earned(TrophyEarnedPacket packet) {
         enqueue(packet.entry(), packet.firstUnlock() ? Kind.TROPHY : Kind.LEVEL, packet.bonusUnlocked());
     }
-    public static void ready(EntryView entry) { enqueue(entry, Kind.READY, false); }
     private static boolean enabled(Kind kind) {
         return switch (kind) {
-            case TROPHY -> MasteryClientConfig.TROPHIES.get(); case LEVEL -> MasteryClientConfig.LEVELS.get(); case READY -> MasteryClientConfig.READY.get();
+            case TROPHY -> MasteryClientConfig.TROPHIES.get(); case LEVEL -> MasteryClientConfig.LEVELS.get();
         };
     }
     private static void enqueue(EntryView entry, Kind kind, boolean bonus) {
         if (!enabled(kind)) return;
         for (var pending : PENDING) if (pending.entry.id().equals(entry.id()) && pending.kind == kind) bonus |= pending.bonus;
-        PENDING.removeIf(n -> n.entry.id().equals(entry.id()) && (n.kind == kind || n.kind == Kind.READY));
+        PENDING.removeIf(n -> n.entry.id().equals(entry.id()) && n.kind == kind);
         for (int i = 0; i < ACTIVE.size(); i++) {
             var n = ACTIVE.get(i);
             if (n.entry.id().equals(entry.id()) && n.kind == kind) {

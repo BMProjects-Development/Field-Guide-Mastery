@@ -5,6 +5,14 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AdvancementMilestonesTest {
+    @Test void categoryTabsKeepStableNamespacesAndDoNotDependOnCatalogOrder() {
+        assertEquals("fieldguide:animals", AdvancementMilestones.category(List.of("pack:extra", "fieldguide:animals"), false));
+        assertEquals("fieldguide:animals", AdvancementMilestones.category(List.of("fieldguide:animals", "pack:extra"), false));
+        assertEquals("fieldguide:bosses", AdvancementMilestones.category(List.of("fieldguide:monsters"), true));
+        assertEquals("fieldguidemastery:other", AdvancementMilestones.category(List.of(), false));
+        assertEquals("categories/fieldguide/plants", AdvancementMilestones.categoryRoot("fieldguide:plants"));
+        assertNotEquals(AdvancementMilestones.categoryRoot("first:animals"), AdvancementMilestones.categoryRoot("second:animals"));
+    }
     @Test void killGoalsUseCumulativeDeathsAndIncludeEveryCrossedBoundary() {
         assertTrue(AdvancementMilestones.kills(4).isEmpty());
         assertEquals(List.of("root", "kills/5"), AdvancementMilestones.kills(5));

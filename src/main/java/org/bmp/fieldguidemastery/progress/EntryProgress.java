@@ -12,7 +12,12 @@ public final class EntryProgress {
     public Set<String> variants = new HashSet<>();
 
     public boolean researched() { return researchedAt > 0; }
-    public boolean ready(int required) { return discovered && actions >= required && !researched(); }
+    /** Complete from validated server progress, including pending research loaded from older saves. */
+    public boolean completeResearch(int required, long now) {
+        if (!discovered || actions < required || researched()) return false;
+        researchedAt = Math.max(1, now);
+        return true;
+    }
     public void recordAction() { if (discovered && actions < Long.MAX_VALUE) actions++; }
     /** Aliases describe the same species: merge facts without adding duplicate action counts. */
     public void merge(EntryProgress other) {

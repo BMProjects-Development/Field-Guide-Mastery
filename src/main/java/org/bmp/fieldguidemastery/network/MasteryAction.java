@@ -5,7 +5,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 public record MasteryAction(Action action, String entry) implements CustomPacketPayload {
-    public enum Action { OPEN, RESEARCH, SHARE, CANCEL, KEEP_ALIVE, COMPLETE }
+    public enum Action { OPEN, SHARE }
     public static final Type<MasteryAction> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("fieldguidemastery", "action"));
     public static final StreamCodec<FriendlyByteBuf, MasteryAction> CODEC = StreamCodec.ofMember(
             (p, b) -> { b.writeEnum(p.action()); b.writeUtf(p.entry(), 256); },

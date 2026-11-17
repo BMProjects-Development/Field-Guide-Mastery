@@ -54,9 +54,6 @@ public final class MasteryEvents {
     @SubscribeEvent public static void clone(PlayerEvent.Clone e) {
         if (e.getEntity() instanceof ServerPlayer p) MasteryServer.join(p);
     }
-    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) MasteryServer.cancel(p);
-    }
     @SubscribeEvent public static void reload(OnDatapackSyncEvent e) { if (e.getPlayer() == null) MasteryServer.reload(); }
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) { MasteryCommands.register(e.getDispatcher()); }
     @SubscribeEvent(priority = EventPriority.LOWEST)

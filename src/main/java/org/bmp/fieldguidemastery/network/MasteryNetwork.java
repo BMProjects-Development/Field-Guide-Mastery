@@ -8,7 +8,7 @@ import org.bmp.fieldguidemastery.server.MasteryServer;
 
 public final class MasteryNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("14");
+        var registrar = event.registrar("15");
         registrar.playToClient(TrophyEarnedPacket.TYPE, TrophyEarnedPacket.CODEC,
                 (packet, context) -> MasteryNotifications.earned(packet));
         registrar.playToClient(MasteryCatalog.TYPE, MasteryCatalog.CODEC,

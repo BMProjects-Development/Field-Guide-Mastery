@@ -21,18 +21,19 @@ class EntryProgressTest {
     private final int[] thresholds = {10,25,50,100,250,500};
     @Test void practiceRequiresDiscoveryAndIncludesTheFirstThreeKills() {
         EntryProgress p = new EntryProgress();
-        p.recordAction(); assertEquals(0, p.actions);
+        p.recordAction(); assertEquals(0, p.actions); assertFalse(p.completeResearch(3, 100));
         p.discovered = true;
-        for (int i = 0; i < 3; i++) p.recordAction();
-        assertTrue(p.ready(3)); assertEquals(0, p.tier(thresholds));
-        p.researchedAt = 1; assertEquals(1, p.tier(thresholds)); assertFalse(p.ready(3));
+        for (int i = 0; i < 2; i++) { p.recordAction(); assertFalse(p.completeResearch(3, 100)); }
+        assertEquals(0, p.tier(thresholds));
+        p.recordAction(); assertTrue(p.completeResearch(3, 100));
+        assertEquals(1, p.tier(thresholds)); assertFalse(p.completeResearch(3, 200)); assertEquals(100, p.researchedAt);
         for (int i = 0; i < 7; i++) p.recordAction();
         assertEquals(10, p.actions); assertEquals(2, p.tier(thresholds));
     }
-    @Test void deferredResearchImmediatelyAwardsTheEarnedTier() {
+    @Test void pendingResearchFromOldSavesImmediatelyAwardsTheEarnedTier() {
         EntryProgress p = new EntryProgress(); p.discovered = true; p.actions = 500;
         assertEquals(0, p.tier(thresholds));
-        p.researchedAt = 1; assertEquals(7, p.tier(thresholds));
+        assertTrue(p.completeResearch(3, 100)); assertEquals(7, p.tier(thresholds));
     }
     @Test void boundariesAndImportedResearchDoNotFabricateKills() {
         EntryProgress p = new EntryProgress(); p.researchedAt = 1;
