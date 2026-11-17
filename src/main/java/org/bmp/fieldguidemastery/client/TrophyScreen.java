@@ -65,13 +65,13 @@ public final class TrophyScreen extends JournalScreen {
                 String text = com.evandev.fieldguide.client.progress.ProgressManager.getInstance().getCustomDescription(nativeEntry);
                 saved = draft = text == null ? "" : text; notesLoaded = true;
             }
-            notes = addRenderableWidget(new BookTextAreaWidget(font, x + 157, y + 86, 118, 54, 6, 9,
+            notes = addRenderableWidget(new BookTextAreaWidget(font, x + 157, y + 54, 118, 90, 10, 9,
                     MasteryUi.textColor(), true, 1024, draft, text -> { draft = text; editedAt = Util.getMillis(); }));
             notes.setMessage(Component.translatable("mastery.notes"));
             notes.setEditable(!ServerConfig.get().disableEditingDescriptions && (nativeEntry != null || notesLoaded));
             if (view.milestone() != null && !notesLoaded) MasteryClient.requestMedalNotes(id);
         }
-        preview = addRenderableWidget(new InkButton(x + 24, y + 28, 118, 96, view.displayName(), this::interactPreview) {
+        preview = addRenderableWidget(new InkButton(x + 24, y + 28, 118, 90, view.displayName(), this::interactPreview) {
             @Override protected void renderWidget(GuiGraphics g, int mx, int my, float dt) {}
             @Override public void playDownSound(SoundManager sounds) {}
         });
@@ -161,12 +161,12 @@ public final class TrophyScreen extends JournalScreen {
                     ? 1 - .05f * (float) Math.sin(elapsed / 150d * Math.PI) : 1;
             g.pose().pushPose();
             try {
-                g.pose().translate(x + 83, y + 76, 0); g.pose().scale(bounce, bounce, 1); g.pose().translate(-x - 83, -y - 76, 0);
-                visuals.full(g, view, x + 83, y + 76, 82, true);
+                g.pose().translate(x + 83, y + 73, 0); g.pose().scale(bounce, bounce, 1); g.pose().translate(-x - 83, -y - 73, 0);
+                visuals.full(g, view, x + 83, y + 73, 78, true);
             } finally { g.pose().popPose(); }
             Component name = nativeEntry != null && view.discovered() ? ClientFieldGuideManager.getEntryName(nativeEntry) : view.displayName();
             MasteryUi.text(g, name, x + 157, y + 27, showDate ? 109 : 122, MasteryUi.titleColor());
-            if (view.discovered()) MasteryUi.text(g, Component.translatable("mastery.notes"), x + 157, y + 77, 122, MasteryUi.mutedColor());
+            if (view.discovered()) MasteryUi.text(g, Component.translatable("mastery.notes"), x + 157, y + 45, 122, MasteryUi.mutedColor());
             if (showDate) {
                 g.blit(Constants.QUILL_ICON, x + 270, y + 24, 0, 0, 11, 11, 11, 11);
             }
@@ -187,8 +187,8 @@ public final class TrophyScreen extends JournalScreen {
         // Reuse the native ruled right page and shorten only the original preview frame.
         g.blit(Constants.DETAILS_PAGE_TEXTURE, x + 150, y, 150, 0, 150, 200, 300, 200);
         g.blit(Constants.DETAILS_PAGE_TEXTURE, x + 24, y + 28, 24, 28, 118, 3, 300, 200);
-        g.blit(Constants.DETAILS_PAGE_TEXTURE, x + 24, y + 31, 118, 90, 24, 31, 118, 112, 300, 200);
-        g.blit(Constants.DETAILS_PAGE_TEXTURE, x + 24, y + 121, 24, 143, 118, 3, 300, 200);
+        g.blit(Constants.DETAILS_PAGE_TEXTURE, x + 24, y + 31, 118, 84, 24, 31, 118, 112, 300, 200);
+        g.blit(Constants.DETAILS_PAGE_TEXTURE, x + 24, y + 115, 24, 143, 118, 3, 300, 200);
     }
     private EntryView levelEntry(int rank) {
         var medal = view.milestone();
@@ -201,23 +201,15 @@ public final class TrophyScreen extends JournalScreen {
     private void renderLevelDetails(GuiGraphics g, int rank) {
         var entry = levelEntry(rank);
         boolean unlocked = unlocked(rank);
-        Component action = view.milestone() == null ? MasteryUi.action(view)
-                : entry != null ? entry.collectionRequirement() : Component.translatable(
-                view.milestone().category().isEmpty() ? "mastery.medal.requirement" : "mastery.medal.category_requirement",
-                view.milestone().count(), TrophyTier.label(rank), view.collectionScope());
-        int actionY = y + 44;
-        for (var line : font.split(action, 122)) {
-            if (actionY > y + 62) break;
-            g.drawString(font, line, x + 157, actionY, MasteryUi.textColor(), false); actionY += 9;
-        }
+        int detailsY = y + 124;
         MasteryUi.text(g, Component.translatable(unlocked ? "mastery.rank" : "mastery.level.preview", TrophyTier.label(rank)),
-                x + 24, y + 130, 118, MasteryUi.titleColor());
+                x + 24, detailsY, 118, MasteryUi.titleColor());
         var rules = MasteryClient.rules();
         long required;
         int bonusRows = 1;
         if (view.milestone() != null) {
             required = view.milestone().count();
-            MasteryUi.text(g, Component.translatable("mastery.bonus.short.none"), x + 24, y + 142, 118, MasteryUi.mutedColor());
+            MasteryUi.text(g, Component.translatable("mastery.bonus.short.none"), x + 24, detailsY + 12, 118, MasteryUi.mutedColor());
         } else {
             required = view.boss() ? BossRules.required(rank) : rank == 1 ? view.required()
                     : rules == null ? view.required() : rules.required(rank);
@@ -229,12 +221,12 @@ public final class TrophyScreen extends JournalScreen {
             if (defence > 0) bonuses.add(attribute(Constants.ARMOR_ICON, "mastery.bonus.short.defence", defence));
             if (harvest > 0) bonuses.add(attribute(ResourceLocation.parse("fieldguide:textures/gui/icons/azalea.png"), "mastery.bonus.attribute.harvest", harvest));
             bonusRows = Math.max(1, bonuses.size());
-            if (bonuses.isEmpty()) MasteryUi.text(g, Component.translatable("mastery.bonus.short.none"), x + 24, y + 142, 118, MasteryUi.mutedColor());
+            if (bonuses.isEmpty()) MasteryUi.text(g, Component.translatable("mastery.bonus.short.none"), x + 24, detailsY + 12, 118, MasteryUi.mutedColor());
             for (int i = 0; i < bonuses.size(); i++)
-                EntryAttributesRenderer.renderAttributes(g, font, List.of(bonuses.get(i)), y + 138 + i * 14, x + 20, 0, 0, null);
+                EntryAttributesRenderer.renderAttributes(g, font, List.of(bonuses.get(i)), detailsY + 8 + i * 14, x + 20, 0, 0, null);
         }
         long count = entry == null ? view.actions() : entry.actions();
-        int countY = y + 140 + bonusRows * 14;
+        int countY = detailsY + 10 + bonusRows * 14;
         MasteryUi.text(g, Component.translatable("mastery.progress.exact", count, required), x + 24, countY, 118, MasteryUi.textColor());
         MasteryUi.progress(g, x + 41, countY + 11, 83, unlocked ? 1 : count / (double) Math.max(1, required));
     }
