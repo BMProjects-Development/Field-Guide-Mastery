@@ -6,6 +6,10 @@
 
 Install the addon and Field Guide on both client and server. Discover entries normally in Field Guide. Mastery preserves the original scanning, discovery requirements and categories.
 
+Craft a **Field Guide** at a crafting table: place a regular book in the center and four short grass items (`minecraft:short_grass`) above, below, left and right, leaving the corners empty. Collect short grass with shears. Obtaining a regular book unlocks the recipe in the recipe book.
+
+Right-click with the guide in hand to open Field Guide's main catalog, with its entries, categories and Mastery bookmark. The item uses Field Guide's original book icon, is reusable, and is also available in the creative Tools & Utilities tab. It works without enabling Field Guide's own optional book item.
+
 Use the Mastery bookmark in the book, press **M**, or run `/mastery`. The progress label on a native creature or plant page opens its Mastery entry. A short explanation appears on first use.
 
 After discovery, practice with the species. Monsters use kills; plants use harvesting; peaceful creatures use breeding, taming, shearing, milking, trading or repairing golems. Only server-confirmed actions count. Repeated empty clicks do not grant progress. Creative and spectator players do not gain practice.

@@ -1,4 +1,6 @@
 {
+  "item.fieldguidemastery.field_guide": "Полевой справочник",
+  "item.fieldguidemastery.field_guide.tooltip": "ПКМ — открыть Field Guide. Закладка Mastery ведёт к коллекции мастерства.",
   "key.mastery.collection": "Коллекция мастерства",
   "key.categories.fieldguidemastery": "Field Guide: Mastery",
   "mastery.collection": "Мастерство",

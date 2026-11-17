@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "GBG",
+    " G "
+  ],
+  "key": {
+    "B": { "item": "minecraft:book" },
+    "G": { "item": "minecraft:short_grass" }
+  },
+  "result": {
+    "id": "fieldguidemastery:field_guide",
+    "count": 1
+  }
+}
