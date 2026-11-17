@@ -28,25 +28,22 @@ class ResourceContractTest {
         for (String key : en.keySet()) assertEquals(arguments.matcher(en.get(key).getAsString()).results().count(),
                 arguments.matcher(ru.get(key).getAsString()).results().count(), "Argument count differs: " + key);
     }
-    @Test void runtimeAssetsContainOnlyLanguagesBookModelAndAtlasSourceWithoutBundledGraphics() throws Exception {
+    @Test void runtimeAssetsContainOnlyLanguagesAndBookModelWithoutBundledGraphics() throws Exception {
         try (var paths = Files.walk(ROOT.resolve("resources/assets"))) {
             for (var path : paths.filter(Files::isRegularFile).toList()) {
-                assertTrue(path.toString().replace('\\','/').matches(".*/(?:fieldguidemastery/(?:lang/(en_us|ru_ru)|models/item/field_guide)|minecraft/atlases/blocks)\\.json"),
+                assertTrue(path.toString().replace('\\','/').matches(".*/fieldguidemastery/(?:lang/(en_us|ru_ru)|models/item/field_guide)\\.json"),
                         () -> "Unexpected bundled asset: " + path);
             }
         }
         var model = resource("assets/fieldguidemastery/models/item/field_guide.json");
         assertEquals("minecraft:item/generated", model.get("parent").getAsString());
-        assertEquals("fieldguide:gui/icons/book", model.getAsJsonObject("textures").get("layer0").getAsString());
+        assertEquals("fieldguide:item/field_guide", model.getAsJsonObject("textures").get("layer0").getAsString());
     }
-    @Test void guiBookTextureIsIncludedInTheItemAtlasAndExistsInFieldGuide() throws Exception {
+    @Test void bookUsesAnAutomaticallyStitchedItemTextureThatExistsInFieldGuide() throws Exception {
         var model = resource("assets/fieldguidemastery/models/item/field_guide.json");
         String texture = model.getAsJsonObject("textures").get("layer0").getAsString();
-        var sources = resource("assets/minecraft/atlases/blocks.json").getAsJsonArray("sources");
-        assertTrue(sources.asList().stream().map(JsonElement::getAsJsonObject).anyMatch(source ->
-                source.get("type").getAsString().equals("minecraft:single") && source.get("resource").getAsString().equals(texture)),
-                "GUI textures used by item models must be explicitly stitched into the blocks atlas");
         String[] id = texture.split(":", 2);
+        assertTrue(id[1].startsWith("item/"), "Use the closed-book item texture, included in the item atlas automatically");
         try (var png = getClass().getResourceAsStream("/assets/" + id[0] + "/textures/" + id[1] + ".png")) {
             assertNotNull(png, "Book texture must exist in the Field Guide dependency");
             assertArrayEquals(new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10}, png.readNBytes(8));
