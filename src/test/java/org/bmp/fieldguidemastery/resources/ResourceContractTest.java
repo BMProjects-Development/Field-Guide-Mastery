@@ -14,7 +14,7 @@ class ResourceContractTest {
     }
     @Test void bothLanguagesCoverEveryLiteralMasteryTranslationAndHaveMatchingArguments() throws Exception {
         var en = language("en_us"); var ru = language("ru_ru"); assertEquals(en.keySet(), ru.keySet());
-        var keys = Pattern.compile("\"((?:mastery|key\\.mastery|key\\.categories\\.fieldguidemastery|item\\.fieldguidemastery)[a-zA-Z0-9_.]*)\"");
+        var keys = Pattern.compile("\"((?:mastery|key\\.mastery|key\\.categories\\.fieldguidemastery|item\\.fieldguidemastery|itemGroup\\.fieldguidemastery)[a-zA-Z0-9_.]*)\"");
         try (var paths = Files.walk(ROOT.resolve("java"))) {
             for (var path : paths.filter(p -> p.toString().endsWith(".java")).toList()) {
                 var matcher = keys.matcher(Files.readString(path));
@@ -28,16 +28,29 @@ class ResourceContractTest {
         for (String key : en.keySet()) assertEquals(arguments.matcher(en.get(key).getAsString()).results().count(),
                 arguments.matcher(ru.get(key).getAsString()).results().count(), "Argument count differs: " + key);
     }
-    @Test void runtimeAssetsContainOnlyOwnLanguageFilesAndGuideBookModelWithoutBundledGraphics() throws Exception {
+    @Test void runtimeAssetsContainOnlyLanguagesBookModelAndAtlasSourceWithoutBundledGraphics() throws Exception {
         try (var paths = Files.walk(ROOT.resolve("resources/assets"))) {
             for (var path : paths.filter(Files::isRegularFile).toList()) {
-                assertTrue(path.toString().replace('\\','/').matches(".*/fieldguidemastery/(?:lang/(en_us|ru_ru)|models/item/field_guide)\\.json"),
+                assertTrue(path.toString().replace('\\','/').matches(".*/(?:fieldguidemastery/(?:lang/(en_us|ru_ru)|models/item/field_guide)|minecraft/atlases/blocks)\\.json"),
                         () -> "Unexpected bundled asset: " + path);
             }
         }
         var model = resource("assets/fieldguidemastery/models/item/field_guide.json");
         assertEquals("minecraft:item/generated", model.get("parent").getAsString());
         assertEquals("fieldguide:gui/icons/book", model.getAsJsonObject("textures").get("layer0").getAsString());
+    }
+    @Test void guiBookTextureIsIncludedInTheItemAtlasAndExistsInFieldGuide() throws Exception {
+        var model = resource("assets/fieldguidemastery/models/item/field_guide.json");
+        String texture = model.getAsJsonObject("textures").get("layer0").getAsString();
+        var sources = resource("assets/minecraft/atlases/blocks.json").getAsJsonArray("sources");
+        assertTrue(sources.asList().stream().map(JsonElement::getAsJsonObject).anyMatch(source ->
+                source.get("type").getAsString().equals("minecraft:single") && source.get("resource").getAsString().equals(texture)),
+                "GUI textures used by item models must be explicitly stitched into the blocks atlas");
+        String[] id = texture.split(":", 2);
+        try (var png = getClass().getResourceAsStream("/assets/" + id[0] + "/textures/" + id[1] + ".png")) {
+            assertNotNull(png, "Book texture must exist in the Field Guide dependency");
+            assertArrayEquals(new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10}, png.readNBytes(8));
+        }
     }
     @Test void guideBookRecipeUsesBookAndFourShortGrassAndUnlocksInRecipeBook() throws Exception {
         var recipe = resource("data/fieldguidemastery/recipe/field_guide.json");

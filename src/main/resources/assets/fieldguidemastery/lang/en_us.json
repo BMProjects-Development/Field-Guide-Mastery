@@ -1,4 +1,5 @@
 {
+  "itemGroup.fieldguidemastery": "Field Guide: Mastery",
   "item.fieldguidemastery.field_guide": "Field Guide",
   "item.fieldguidemastery.field_guide.tooltip": "Right-click to open the Field Guide. Use the Mastery bookmark to view your collection.",
   "key.mastery.collection": "Mastery collection",
