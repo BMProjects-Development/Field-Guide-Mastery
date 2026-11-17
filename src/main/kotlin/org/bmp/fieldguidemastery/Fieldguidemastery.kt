@@ -6,7 +6,6 @@ import net.neoforged.fml.config.ModConfig
 import org.bmp.fieldguidemastery.config.MasteryConfig
 import org.bmp.fieldguidemastery.config.MasteryClientConfig
 import org.bmp.fieldguidemastery.network.MasteryNetwork
-import org.bmp.fieldguidemastery.item.MasteryItems
 import org.bmp.fieldguidemastery.server.MasteryEvents
 import org.bmp.fieldguidemastery.server.MasteryServer
 import net.neoforged.fml.event.config.ModConfigEvent
@@ -18,7 +17,6 @@ import thedarkcolour.kotlinforforge.neoforge.forge.runForDist
 @Mod(Fieldguidemastery.ID)
 class Fieldguidemastery(container: ModContainer) {
     init {
-        MasteryItems.register(MOD_BUS)
         container.registerConfig(ModConfig.Type.SERVER, MasteryConfig.SPEC)
         container.registerConfig(ModConfig.Type.CLIENT, MasteryClientConfig.SPEC)
         MOD_BUS.addListener(MasteryNetwork::register)

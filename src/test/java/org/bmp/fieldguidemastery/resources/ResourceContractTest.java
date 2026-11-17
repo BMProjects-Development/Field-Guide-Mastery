@@ -14,7 +14,7 @@ class ResourceContractTest {
     }
     @Test void bothLanguagesCoverEveryLiteralMasteryTranslationAndHaveMatchingArguments() throws Exception {
         var en = language("en_us"); var ru = language("ru_ru"); assertEquals(en.keySet(), ru.keySet());
-        var keys = Pattern.compile("\"((?:mastery|key\\.mastery|key\\.categories\\.fieldguidemastery|item\\.fieldguidemastery|itemGroup\\.fieldguidemastery)[a-zA-Z0-9_.]*)\"");
+        var keys = Pattern.compile("\"((?:mastery|key\\.mastery|key\\.categories\\.fieldguidemastery)[a-zA-Z0-9_.]*)\"");
         try (var paths = Files.walk(ROOT.resolve("java"))) {
             for (var path : paths.filter(p -> p.toString().endsWith(".java")).toList()) {
                 var matcher = keys.matcher(Files.readString(path));
@@ -28,43 +28,13 @@ class ResourceContractTest {
         for (String key : en.keySet()) assertEquals(arguments.matcher(en.get(key).getAsString()).results().count(),
                 arguments.matcher(ru.get(key).getAsString()).results().count(), "Argument count differs: " + key);
     }
-    @Test void runtimeAssetsContainOnlyLanguagesAndBookModelWithoutBundledGraphics() throws Exception {
+    @Test void runtimeAssetsContainOnlyOwnLanguageFilesWithoutBundledGraphics() throws Exception {
         try (var paths = Files.walk(ROOT.resolve("resources/assets"))) {
             for (var path : paths.filter(Files::isRegularFile).toList()) {
-                assertTrue(path.toString().replace('\\','/').matches(".*/fieldguidemastery/(?:lang/(en_us|ru_ru)|models/item/field_guide)\\.json"),
+                assertTrue(path.toString().replace('\\','/').matches(".*/fieldguidemastery/lang/(en_us|ru_ru)\\.json"),
                         () -> "Unexpected bundled asset: " + path);
             }
         }
-        var model = resource("assets/fieldguidemastery/models/item/field_guide.json");
-        assertEquals("minecraft:item/generated", model.get("parent").getAsString());
-        assertEquals("fieldguide:item/field_guide", model.getAsJsonObject("textures").get("layer0").getAsString());
-    }
-    @Test void bookUsesAnAutomaticallyStitchedItemTextureThatExistsInFieldGuide() throws Exception {
-        var model = resource("assets/fieldguidemastery/models/item/field_guide.json");
-        String texture = model.getAsJsonObject("textures").get("layer0").getAsString();
-        String[] id = texture.split(":", 2);
-        assertTrue(id[1].startsWith("item/"), "Use the closed-book item texture, included in the item atlas automatically");
-        try (var png = getClass().getResourceAsStream("/assets/" + id[0] + "/textures/" + id[1] + ".png")) {
-            assertNotNull(png, "Book texture must exist in the Field Guide dependency");
-            assertArrayEquals(new byte[]{(byte) 137, 80, 78, 71, 13, 10, 26, 10}, png.readNBytes(8));
-        }
-    }
-    @Test void guideBookRecipeUsesBookAndFourShortGrassAndUnlocksInRecipeBook() throws Exception {
-        var recipe = resource("data/fieldguidemastery/recipe/field_guide.json");
-        assertEquals("minecraft:crafting_shaped", recipe.get("type").getAsString());
-        assertEquals(List.of(" G ", "GBG", " G "), recipe.getAsJsonArray("pattern").asList().stream().map(JsonElement::getAsString).toList());
-        assertEquals("minecraft:book", recipe.getAsJsonObject("key").getAsJsonObject("B").get("item").getAsString());
-        assertEquals("minecraft:short_grass", recipe.getAsJsonObject("key").getAsJsonObject("G").get("item").getAsString());
-        assertEquals("fieldguidemastery:field_guide", recipe.getAsJsonObject("result").get("id").getAsString());
-        assertEquals(1, recipe.getAsJsonObject("result").get("count").getAsInt());
-        var unlock = resource("data/fieldguidemastery/advancement/recipes/misc/field_guide.json");
-        assertEquals("minecraft:inventory_changed", unlock.getAsJsonObject("criteria").getAsJsonObject("has_book").get("trigger").getAsString());
-        assertEquals("minecraft:book", unlock.getAsJsonObject("criteria").getAsJsonObject("has_book").getAsJsonObject("conditions")
-                .getAsJsonArray("items").get(0).getAsJsonObject().get("items").getAsString());
-        assertEquals("fieldguidemastery:field_guide", unlock.getAsJsonObject("rewards").getAsJsonArray("recipes").get(0).getAsString());
-    }
-    private static JsonObject resource(String path) throws Exception {
-        return JsonParser.parseString(Files.readString(ROOT.resolve("resources").resolve(path))).getAsJsonObject();
     }
     @Test void mixinsContainOnlyNativeUnlockObservationAndRequiredAccessors() throws Exception {
         var json = JsonParser.parseString(Files.readString(ROOT.resolve("resources/fieldguidemastery.mixins.json"))).getAsJsonObject();

@@ -3,16 +3,10 @@ package org.bmp.fieldguidemastery.client;
 import com.evandev.fieldguide.client.ClientFieldGuideManager;
 import com.evandev.fieldguide.client.gui.screens.BookScreen;
 import com.evandev.fieldguide.client.gui.screens.FieldGuideEntryScreen;
-import com.evandev.fieldguide.client.gui.screens.FieldGuideCategoryScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.*;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import org.bmp.fieldguidemastery.item.MasteryItems;
 import org.bmp.fieldguidemastery.mixin.client.EntryScreenAccessor;
 import org.bmp.fieldguidemastery.network.MasteryAction;
 import org.lwjgl.glfw.GLFW;
@@ -23,16 +17,6 @@ public final class MasteryClientEvents {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(MasteryClientEvents.class); modBus.addListener(MasteryClientEvents::keys);
     }
     private static void keys(RegisterKeyMappingsEvent e) { e.register(OPEN); }
-    @SubscribeEvent public static void useGuide(PlayerInteractEvent.RightClickItem e) {
-        var mc = Minecraft.getInstance();
-        if (e.getEntity() != mc.player || !e.getItemStack().is(MasteryItems.FIELD_GUIDE.get())) return;
-        if (mc.screen == null) {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 1.0F));
-            mc.setScreen(new FieldGuideCategoryScreen());
-        }
-        e.setCancellationResult(InteractionResult.SUCCESS);
-        e.setCanceled(true);
-    }
     @SubscribeEvent public static void tick(ClientTickEvent.Post e) {
         MasteryNotifications.tick();
         while (OPEN.consumeClick()) if (Minecraft.getInstance().player != null && Minecraft.getInstance().screen == null)
