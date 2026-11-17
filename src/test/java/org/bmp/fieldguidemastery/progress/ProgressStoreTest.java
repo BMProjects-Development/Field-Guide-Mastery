@@ -34,9 +34,11 @@ class ProgressStoreTest {
     @Test void rankAndIndependentPlayerStateSurviveUnloadAndReload() {
         var first = UUID.randomUUID(); var second = UUID.randomUUID(); var store = new ProgressStore(directory);
         var p = new EntryProgress(); p.discovered = true; p.actions = 25; p.earnedTier = 5; p.researchedAt = 42;
+        p.lastTrophyAt = 123456; p.lastTrophyGameTime = 48000;
         store.get(first).entries.put("entity:pack/moth", p); store.changed(first); store.unload(first);
         var loaded = new ProgressStore(directory).get(first).entries.get("entity:pack/moth");
         assertEquals(25, loaded.actions); assertEquals(5, loaded.earnedTier); assertEquals(42, loaded.researchedAt);
+        assertEquals(123456, loaded.lastTrophyAt); assertEquals(48000, loaded.lastTrophyGameTime);
         assertTrue(store.get(second).entries.isEmpty());
     }
     @Test void corruptedOrFutureSavesAreNeverOverwritten() throws Exception {
@@ -93,6 +95,18 @@ class ProgressStoreTest {
             var store = new ProgressStore(directory);
             assertFalse(store.writable(uuid)); store.changed(uuid);
             assertFalse(store.save(uuid)); assertEquals(invalid, Files.readString(file));
+        }
+    }
+    @Test void legacyTrophyDatesRemainUnknownAndInvalidDatesProtectTheSave() throws Exception {
+        var uuid = UUID.randomUUID(); var file = directory.resolve(uuid + ".json");
+        Files.writeString(file, "{\"schemaVersion\":2,\"entries\":{\"entity:minecraft/cow\":{\"researchedAt\":100,\"earnedTier\":3}}}");
+        var legacy = new ProgressStore(directory).get(uuid).entries.get("entity:minecraft/cow");
+        assertEquals(100, legacy.researchedAt); assertEquals(0, legacy.lastTrophyAt); assertEquals(0, legacy.lastTrophyGameTime);
+        for (String field : new String[]{"lastTrophyAt", "lastTrophyGameTime"}) {
+            String invalid = "{\"schemaVersion\":2,\"entries\":{\"entity:minecraft/cow\":{\"" + field + "\":-1}}}";
+            Files.writeString(file, invalid);
+            var store = new ProgressStore(directory); assertFalse(store.writable(uuid));
+            store.changed(uuid); assertFalse(store.save(uuid)); assertEquals(invalid, Files.readString(file));
         }
     }
 }

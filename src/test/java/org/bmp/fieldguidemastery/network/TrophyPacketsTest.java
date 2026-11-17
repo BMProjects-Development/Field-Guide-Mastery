@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TrophyPacketsTest {
     private final EntryView mob = new EntryView("entity:pack/moth", "entity:pack/moth", "entity.pack.moth", false,
-            Long.MAX_VALUE, 1, 7, 3, 0, .05, .04, true, false, "breed", 0);
+            Long.MAX_VALUE, 1, 7, 3, 0, .05, .04, true, false, "breed", 0, 1_794_900_000_000L, 86000);
     private final EntryView plant = new EntryView("block:pack/flower", "block:pack/flower", "block.pack.flower", true,
             25, 1, 3, 3, 50, 0, 0, true, false, "harvest", .025);
     @Test void progressAndRewardsPreserveCanonicalIdentityLargeCountsAndCareActions() {

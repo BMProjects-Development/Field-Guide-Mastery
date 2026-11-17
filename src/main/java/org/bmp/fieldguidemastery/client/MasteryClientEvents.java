@@ -43,15 +43,11 @@ public final class MasteryClientEvents {
         if (screen instanceof FieldGuideEntryScreen entry) {
             var id = ClientFieldGuideManager.getEntryId(((EntryScreenAccessor) entry).mastery$getEntry());
             if (id != null) selected = id.toString();
-            e.addListener(new GuideMasteryButton((screen.width - 300) / 2, (screen.height - 200) / 2, ((EntryScreenAccessor) entry).mastery$getEntry()));
         }
         String id = selected;
         int x = Math.max(0, Math.min(screen.width - 24, (screen.width + 300) / 2 - 3));
-        int y = Math.max(0, Math.min(screen.height - 24, (screen.height - 200) / 2 + 52));
+        int y = Math.max(0, Math.min(screen.height - 24, (screen.height - 200) / 2 + 65));
         e.addListener(new TrophyTabButton(x, y, () -> MasteryClient.request(MasteryAction.Action.OPEN, id)));
-    }
-    @SubscribeEvent public static void before(ScreenEvent.Render.Pre e) {
-        for (var child : e.getScreen().children()) if (child instanceof GuideMasteryButton button) button.update();
     }
     @SubscribeEvent public static void render(ScreenEvent.Render.Post e) { MasteryNotifications.render(e.getGuiGraphics()); }
     @SubscribeEvent public static void hud(RenderGuiEvent.Post e) {

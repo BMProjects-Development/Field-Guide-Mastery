@@ -8,7 +8,7 @@ Install the addon and Field Guide on both client and server. Discover entries no
 
 To open the guide with an item, use Field Guide's built-in book (`fieldguide:field_guide`). Set `enableFieldGuideItem: true` in its `config/fieldguide-server.json` and restart both client and server. Keep `enableFieldGuideScanning: false` for right-click to open the book menu; enabling scanning changes the book's action. Mastery does not add a separate book, book recipe or creative tab.
 
-Use the Mastery bookmark in the book, press **M**, or run `/mastery`. The progress label on a native creature or plant page opens its Mastery entry. A short explanation appears on first use.
+Use the Mastery side bookmark in the book, press **M**, or run `/mastery`. On a native creature or plant page the bookmark opens its Mastery entry. The book bookmark on a trophy page opens the original Field Guide entry. A short explanation appears on first use.
 
 After discovery, practice with the species. Monsters use kills; plants use harvesting; peaceful creatures use breeding, taming, shearing, milking, trading or repairing golems. Only server-confirmed actions count. Repeated empty clicks do not grant progress. Creative and spectator players do not gain practice.
 
@@ -30,11 +30,15 @@ No equipment slots, manual abilities or reward items are required. Previously ea
 
 The first spread follows Field Guide's layout: a category cover, counter and original progress bar on the left, with recent trophies on the right. Later spreads use a 3×3 grid on each page. Search sits below the book; clicking the right heading cycles through all entries, unlocked trophies and ongoing research. Tabs use Field Guide's original categories, with arrows for extra categories.
 
-Click a trophy to open a separate spread with a large preview on the left and information, progress and notes on the right. The bottom-right strip shows trophy levels in place of biomes. Locked levels carry a padlock; hovering reveals requirements and bonuses before they are unlocked. Use the arrows or mouse wheel to browse levels. Species notes are shared with the original Field Guide entry and saved by Field Guide; medal notes are saved in the player's Mastery progress on the server. Field Guide's setting that disables description editing also applies here. Undiscovered entries retain a silhouette and a hidden name; category and search visibility settings are respected.
+Click a trophy to open a separate spread with a large preview on the left and information, progress and notes on the right. Clicking a discovered preview plays its original mob, block or item sound and a short compression animation. Reduced and disabled animation settings are respected.
+
+The bottom-right strip shows trophy levels in place of biomes. Locked levels carry a padlock. Hovering displays requirements, progress and prospective bonuses directly on the page; clicking pins that level. Attack, defence or harvest bonuses use Field Guide's native attribute renderer with readable labels. Use the arrows or mouse wheel to browse levels. The title quill and bottom-left date refer to the latest earned trophy. Field Guide's date visibility and format settings apply, including in-game days and real dates. Old trophies without a recorded award time show the saved real research date labelled **Studied**; earning another rank replaces it with the new trophy's date.
+
+Species notes are shared with the original Field Guide entry and saved by Field Guide; medal notes are saved in the player's Mastery progress on the server. The notes editor scrolls. Field Guide's setting that disables description editing also applies here. Undiscovered entries retain a silhouette and a hidden name; category and search visibility settings are respected.
 
 Collection milestones retain the existing achievements for researching multiple species, globally and per category. They are virtual achievements without equipment or currencies. Already earned milestones remain available when the pack catalog changes.
 
-**Share** publishes a plain text trophy card in chat with a short cooldown. You can also use `/mastery share entity:minecraft/zombie`. There are no comparisons, contests or trading systems.
+The scroll side button (**Share**) publishes a plain text trophy card in chat with a short cooldown. You can also use `/mastery share entity:minecraft/zombie`. There are no comparisons, contests or trading systems.
 
 ## Advancements
 

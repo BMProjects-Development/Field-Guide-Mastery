@@ -168,7 +168,7 @@ public final class MasteryServer {
         entry.discovered = true;
         // Old saves can contain enough practice while waiting for the retired confirmation step.
         boolean completed = entry.completeResearch(def.boss() ? 1 : MasteryConfig.PRACTICE.get(), System.currentTimeMillis());
-        if (completed) entry.earnedTier = tier(def, entry);
+        if (completed) entry.awardTier(tier(def, entry), System.currentTimeMillis(), player.serverLevel().getDayTime());
         if (newlyDiscovered || completed) changed(player, def.id());
     }
     public static String interaction(GuideCatalog.Definition def) {
@@ -193,7 +193,9 @@ public final class MasteryServer {
             int previous = tier(def, entry);
             entry.recordAction();
             boolean completed = entry.completeResearch(def.boss() ? 1 : MasteryConfig.PRACTICE.get(), System.currentTimeMillis());
-            entry.earnedTier = tier(def, entry);
+            int currentTier = tier(def, entry);
+            if (currentTier > previous) entry.awardTier(currentTier, System.currentTimeMillis(), player.serverLevel().getDayTime());
+            else entry.earnedTier = currentTier;
             changed(player, id);
             if (completed) store.save(player.getUUID());
             if (completed || entry.earnedTier > previous) celebrate(player, view(player, id, entry), previous == 0, previous);
@@ -270,7 +272,7 @@ public final class MasteryServer {
                 : rank == 0 ? required : rank <= thresholds.length ? thresholds[rank - 1] : 0;
         return new EntryView(id.toString(), def.target().toString(), def.nameKey(), def.plant(), entry.actions, entry.researchedAt,
                 rank, required, next, rules.bonus(rank, def.plant(), false), rules.bonus(rank, def.plant(), true),
-                true, def.boss(), interaction(def), def.plant() ? rules.harvestBonus(rank) : 0);
+                true, def.boss(), interaction(def), def.plant() ? rules.harvestBonus(rank) : 0, entry.lastTrophyAt, entry.lastTrophyGameTime);
     }
     private static Map<String, List<Integer>> counts(ServerPlayer player) {
         return CollectionMilestones.countByScope(groups, data(player).entries, thresholds, id -> {
@@ -298,7 +300,8 @@ public final class MasteryServer {
         var scope = counts.get(goal.category()); int current = scope == null || goal.tier() >= scope.size() ? 0 : scope.get(goal.tier());
         var def = collectionDefinition(goal);
         return new EntryView(goal.id(), def.target(), def.nameKey(), true, earned ? Math.max(current, entry.actions) : current,
-                earned ? entry.researchedAt : 0, earned ? goal.tier() : 0, goal.count(), goal.count(), 0, 0, true, false, "collection", 0);
+                earned ? entry.researchedAt : 0, earned ? goal.tier() : 0, goal.count(), goal.count(), 0, 0, true, false, "collection", 0,
+                earned ? entry.lastTrophyAt : 0, earned ? entry.lastTrophyGameTime : 0);
     }
     private static void refreshCollection(ServerPlayer player, boolean announce) {
         if (!store.writable(player.getUUID())) return;
@@ -310,7 +313,8 @@ public final class MasteryServer {
             int current = counts.get(goal.category()).get(goal.tier()); var entry = data(player).entries.get(goal.id());
             if (current >= goal.count() && (entry == null || !entry.researched())) {
                 entry = new EntryProgress(); entry.discovered = true; entry.researchedAt = Math.max(1, System.currentTimeMillis()); entry.actions = current;
-                entry.earnedTier = goal.tier(); data(player).entries.put(goal.id(), entry); store.changed(player.getUUID());
+                entry.awardTier(goal.tier(), entry.researchedAt, player.serverLevel().getDayTime());
+                data(player).entries.put(goal.id(), entry); store.changed(player.getUUID());
                 if (announce) celebrate(player, collectionView(player, goal, counts), true, 0);
             }
             if (entry != null && entry.researched()) MasteryAdvancements.update(player, collectionView(player, goal, counts));

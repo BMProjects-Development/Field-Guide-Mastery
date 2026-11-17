@@ -88,7 +88,7 @@ public final class MasteryScreen extends JournalScreen {
                 .sorted(Comparator.comparingInt((EntryView v) -> v.milestone() == null ? 0 : 1)
                         .thenComparing(v -> v.displayName().getString()).thenComparing(EntryView::id)).toList();
         recent = collection.stream().filter(v -> v.tier() > 0)
-                .sorted(Comparator.comparingLong(EntryView::researchedAt).reversed().thenComparing(EntryView::id)).limit(9).toList();
+                .sorted(Comparator.comparingLong((EntryView v) -> Math.max(v.lastTrophyAt(), v.researchedAt())).reversed().thenComparing(EntryView::id)).limit(9).toList();
         int firstPage = query.isBlank() && filter == Filter.ALL ? 0 : 1;
         page = Math.clamp(page, firstPage, Math.max(firstPage, spreads() - 1));
         for (int i = 0; i < cells.length; i++) {

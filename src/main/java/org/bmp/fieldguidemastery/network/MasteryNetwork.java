@@ -8,7 +8,7 @@ import org.bmp.fieldguidemastery.server.MasteryServer;
 
 public final class MasteryNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("16");
+        var registrar = event.registrar("17");
         registrar.playBidirectional(MedalNotes.TYPE, MedalNotes.CODEC, (packet, context) -> {
             if (context.flow() == net.minecraft.network.protocol.PacketFlow.SERVERBOUND && context.player() instanceof ServerPlayer player)
                 MasteryServer.medalNotes(player, packet);

@@ -32,7 +32,7 @@ public final class ProgressStore {
                     throw new IOException("Invalid medal note " + note.getKey());
             for (var entry : data.entries.entrySet()) {
                 EntryProgress p = entry.getValue();
-                if (p == null || p.actions < 0 || p.researchedAt < 0 || p.earnedTier < 0 || p.variants == null)
+                if (p == null || p.actions < 0 || p.researchedAt < 0 || p.lastTrophyAt < 0 || p.lastTrophyGameTime < 0 || p.earnedTier < 0 || p.variants == null)
                     throw new IOException("Invalid entry " + entry.getKey());
             }
             if (version == 1) {
