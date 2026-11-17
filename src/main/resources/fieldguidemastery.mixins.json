@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "org.bmp.fieldguidemastery.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["GuideProgressMixin"],
+  "mixins": ["GuideProgressMixin", "ServerAdvancementManagerAccessor"],
   "client": ["client.EntryScreenAccessor"],
   "injectors": {"defaultRequire": 1}
 }

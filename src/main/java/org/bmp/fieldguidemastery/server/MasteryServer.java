@@ -46,7 +46,7 @@ public final class MasteryServer {
     public static void stop() {
         if (store != null) store.saveAll();
         store = null; RESEARCH.clear(); REQUESTS.clear(); SHARES.clear(); JOINS.clear(); COUNTS.clear();
-        GuideCatalog.clear(); groups = Map.of(); goals = List.of(); interactions = Map.of(); restoringPlayer = null; tick = 0;
+        GuideCatalog.clear(); MasteryAdvancements.clear(); groups = Map.of(); goals = List.of(); interactions = Map.of(); restoringPlayer = null; tick = 0;
     }
     public static void reload() { rebuild = true; }
     public static void join(ServerPlayer player) {
@@ -85,6 +85,7 @@ public final class MasteryServer {
             for (var def : GuideCatalog.all()) membership.put(def.id().toString(), def.categories());
             groups = CollectionMilestones.group(membership);
             goals = CollectionMilestones.generate(groups, thresholds.length + 1); COUNTS.clear();
+            MasteryAdvancements.rebuild(server, thresholds.length + 1, goals);
             RESEARCH.clear(); rebuild = false;
             for (ServerPlayer p : server.getPlayerList().getPlayers()) JOINS.add(p.getUUID());
         }
@@ -92,7 +93,7 @@ public final class MasteryServer {
             var p = server.getPlayerList().getPlayer(iterator.next());
             if (p != null && FieldGuideProgressManager.getInstance().getProgress(p) != null) {
                 if (!store.writable(p.getUUID())) p.displayClientMessage(Component.translatable("mastery.save_unavailable"), false);
-                reconcile(p); refreshCollection(p, false); sync(p, p, false, ""); iterator.remove();
+                reconcile(p); refreshCollection(p, false); restoreAdvancements(p); sync(p, p, false, ""); iterator.remove();
             }
         }
         for (var iterator = RESEARCH.entrySet().iterator(); iterator.hasNext();) {
@@ -104,6 +105,22 @@ public final class MasteryServer {
         if (tick % 200 == 0) store.saveAll();
     }
     private static PlayerProgress data(ServerPlayer p) { return store.get(p.getUUID()); }
+    /** Called once per committed mob death, independently of species practice or discovery. */
+    public static void mobKilled(ServerPlayer player) {
+        if (store == null || player.isCreative() || player.isSpectator() || !store.writable(player.getUUID())) return;
+        var data = data(player);
+        if (data.mobKills < Long.MAX_VALUE) data.mobKills++;
+        store.changed(player.getUUID()); MasteryAdvancements.kills(player, data.mobKills);
+    }
+    private static void restoreAdvancements(ServerPlayer player) {
+        if (!store.writable(player.getUUID())) return;
+        for (var saved : data(player).entries.entrySet()) {
+            var id = ResourceLocation.tryParse(saved.getKey());
+            var entry = id == null ? null : view(player, id, saved.getValue());
+            if (entry != null) MasteryAdvancements.update(player, entry);
+        }
+        MasteryAdvancements.kills(player, data(player).mobKills);
+    }
     public static EntryProgress progress(ServerPlayer p, ResourceLocation id) {
         if (store == null || id == null) return null;
         var def = GuideCatalog.find(id);
@@ -318,6 +335,7 @@ public final class MasteryServer {
                 entry.earnedTier = goal.tier(); data(player).entries.put(goal.id(), entry); store.changed(player.getUUID());
                 if (announce) celebrate(player, collectionView(player, goal, counts), true);
             }
+            if (entry != null && entry.researched()) MasteryAdvancements.update(player, collectionView(player, goal, counts));
             changed.add(collectionView(player, goal, counts));
         }
         sendPages(player, false, false, "", changed);
@@ -325,6 +343,7 @@ public final class MasteryServer {
     private static void changed(ServerPlayer player, ResourceLocation id) {
         store.changed(player.getUUID());
         var entry = progress(player, id); var view = entry == null ? null : view(player, id, entry);
+        if (view != null) MasteryAdvancements.update(player, view);
         send(player, false, false, "", view == null ? List.of() : List.of(view)); refreshCollection(player, true);
     }
     private static void syncResearch(ServerPlayer player) { send(player, false, false, "", List.of()); }

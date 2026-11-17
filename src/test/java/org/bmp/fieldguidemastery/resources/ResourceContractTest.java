@@ -36,9 +36,9 @@ class ResourceContractTest {
             }
         }
     }
-    @Test void mixinsContainOnlyNativeUnlockObservationAndTheEntryAccessor() throws Exception {
+    @Test void mixinsContainOnlyNativeUnlockObservationAndRequiredAccessors() throws Exception {
         var json = JsonParser.parseString(Files.readString(ROOT.resolve("resources/fieldguidemastery.mixins.json"))).getAsJsonObject();
-        assertEquals(List.of("GuideProgressMixin"), json.getAsJsonArray("mixins").asList().stream().map(JsonElement::getAsString).toList());
+        assertEquals(List.of("GuideProgressMixin", "ServerAdvancementManagerAccessor"), json.getAsJsonArray("mixins").asList().stream().map(JsonElement::getAsString).toList());
         assertEquals(List.of("client.EntryScreenAccessor"), json.getAsJsonArray("client").asList().stream().map(JsonElement::getAsString).toList());
     }
 }

@@ -1,6 +1,6 @@
 # Field Guide: Mastery guide
 
-[Getting started](#getting-started) · [Mastery](#mastery) · [Collection](#collection) · [Configuration](#configuration) · [Existing worlds](#existing-worlds)
+[Getting started](#getting-started) · [Mastery](#mastery) · [Collection](#collection) · [Advancements](#advancements) · [Configuration](#configuration) · [Existing worlds](#existing-worlds)
 
 ## Getting started
 
@@ -33,6 +33,16 @@ The right page shows the selected object, status, level and progress. Hover brie
 Collection milestones retain the existing achievements for researching multiple species, globally and per category. They are virtual achievements without equipment or currencies. Already earned milestones remain available when the pack catalog changes.
 
 **Share** publishes a plain text trophy card in chat with a short cooldown. You can also use `/mastery share entity:minecraft/zombie`. There are no comparisons, contests or trading systems.
+
+## Advancements
+
+The standard Minecraft advancements screen has a **Field Guide: Mastery** tab. Discover an entry or reach the first kill milestone to unlock it.
+
+- Discovering your first creature grants **First encounter**. Every creature and plant discovery also has its own advancement.
+- Cumulative kill milestones are 5, 10, 25, 50, 100, 250, 500 and 1000 mobs. Server-confirmed deaths credited to the player count, including peaceful mobs and species not yet discovered in the book. Players, armor stands, cancelled deaths, creative mode and spectators do not count.
+- Your first trophy, each trophy at each rank, and collection milestones receive separate advancements. These follow actual Mastery progress, including research confirmation and the special boss thresholds.
+
+Entry-specific advancements remain hidden until earned, preserving undiscovered species. Modded entries use Field Guide's catalog. Existing discoveries and trophies are credited automatically on login and data reload. The cumulative kill count survives restarts and starts with this version: the old practice counts cannot reconstruct a reliable total.
 
 ## Configuration
 

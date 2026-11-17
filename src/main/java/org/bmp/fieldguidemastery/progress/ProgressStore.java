@@ -25,7 +25,7 @@ public final class ProgressStore {
             var json = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
             int version = json.has("schemaVersion") ? json.get("schemaVersion").getAsInt() : 1;
             PlayerProgress data = GSON.fromJson(json, PlayerProgress.class);
-            if (data == null || version < 1 || version > 2 || data.entries == null)
+            if (data == null || version < 1 || version > 2 || data.entries == null || data.mobKills < 0)
                 throw new IOException("Unsupported or invalid mastery save");
             for (var entry : data.entries.entrySet()) {
                 EntryProgress p = entry.getValue();

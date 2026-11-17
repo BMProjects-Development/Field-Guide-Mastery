@@ -99,5 +99,19 @@
   "mastery.action.care.details": "Разводите, приручайте, стригите, доите, торгуйте или чините големов — в зависимости от возможностей вида.",
   "mastery.action.repair": "Чините големов",
   "mastery.medal.unavailable": "Отсутствующая категория",
-  "mastery.save_unavailable": "Mastery не удалось прочитать ваш прогресс. Исходный файл защищён от перезаписи. Попросите администратора проверить журнал сервера."
+  "mastery.save_unavailable": "Mastery не удалось прочитать ваш прогресс. Исходный файл защищён от перезаписи. Попросите администратора проверить журнал сервера.",
+  "mastery.advancement.root": "Field Guide: Mastery",
+  "mastery.advancement.root.description": "Открывай мир, собирай трофеи и развивай мастерство.",
+  "mastery.advancement.first_mob": "Первое знакомство",
+  "mastery.advancement.first_mob.description": "Открой первое существо в Field Guide.",
+  "mastery.advancement.first_trophy": "Начало коллекции",
+  "mastery.advancement.first_trophy.description": "Заверши исследование и получи первый трофей.",
+  "mastery.advancement.kills": "%s побед",
+  "mastery.advancement.kills.description": "Убей %s мобов в режиме выживания или приключения. Каждая подтверждённая смерть учитывается один раз.",
+  "mastery.advancement.discovery": "Открытие: %s",
+  "mastery.advancement.discovery.description": "Открой запись «%s» в Field Guide.",
+  "mastery.advancement.trophy": "%s — трофей %s",
+  "mastery.advancement.trophy.description": "Получи трофей уровня %2$s за %1$s в коллекции Mastery.",
+  "mastery.advancement.collection": "%s трофеев уровня %s: %s",
+  "mastery.advancement.collection.description": "Получи соответствующую награду за этап коллекции Mastery."
 }

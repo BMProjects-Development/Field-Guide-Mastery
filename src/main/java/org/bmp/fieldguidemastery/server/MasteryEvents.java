@@ -34,7 +34,10 @@ public final class MasteryEvents {
         for (var iterator = PENDING_DEATHS.entrySet().iterator(); iterator.hasNext();) {
             var death = iterator.next(); var entity = death.getKey(); var candidate = death.getValue();
             if (entity.deathTime > 0 || entity.isRemoved() && entity.getRemovalReason() == Entity.RemovalReason.KILLED) {
-                if (!candidate.player.hasDisconnected()) MasteryServer.practice(candidate.player, entity.getType(), "kill");
+                if (!candidate.player.hasDisconnected()) {
+                    if (entity instanceof Mob) MasteryServer.mobKilled(candidate.player);
+                    MasteryServer.practice(candidate.player, entity.getType(), "kill");
+                }
                 DEATHS.put(entity, true); iterator.remove();
             } else if (++candidate.age >= 3) iterator.remove();
         }

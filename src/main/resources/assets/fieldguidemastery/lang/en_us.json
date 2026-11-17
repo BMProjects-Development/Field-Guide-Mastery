@@ -99,5 +99,19 @@
   "mastery.action.care.details": "Breed, tame, shear, milk, trade or repair, as supported by this species.",
   "mastery.action.repair": "Repair this species",
   "mastery.medal.unavailable": "Unavailable category",
-  "mastery.save_unavailable": "Mastery could not read your saved progress. The original file is protected. Ask the server owner to check the log."
+  "mastery.save_unavailable": "Mastery could not read your saved progress. The original file is protected. Ask the server owner to check the log.",
+  "mastery.advancement.root": "Field Guide: Mastery",
+  "mastery.advancement.root.description": "Discover the world, earn trophies and develop your mastery.",
+  "mastery.advancement.first_mob": "First encounter",
+  "mastery.advancement.first_mob.description": "Discover your first creature in Field Guide.",
+  "mastery.advancement.first_trophy": "A collection begins",
+  "mastery.advancement.first_trophy.description": "Complete research and earn your first trophy.",
+  "mastery.advancement.kills": "%s victories",
+  "mastery.advancement.kills.description": "Kill %s mobs in survival or adventure mode. Each confirmed death counts once.",
+  "mastery.advancement.discovery": "Discovered: %s",
+  "mastery.advancement.discovery.description": "Unlock the entry for %s in Field Guide.",
+  "mastery.advancement.trophy": "%s — trophy %s",
+  "mastery.advancement.trophy.description": "Earn trophy level %2$s for %1$s in your Mastery collection.",
+  "mastery.advancement.collection": "%s trophies of level %s: %s",
+  "mastery.advancement.collection.description": "Earn the corresponding collection milestone in Mastery."
 }

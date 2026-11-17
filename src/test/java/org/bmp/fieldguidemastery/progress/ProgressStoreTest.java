@@ -53,4 +53,19 @@ class ProgressStoreTest {
         var store = new ProgressStore(directory); assertTrue(store.writable(uuid)); assertTrue(store.save(uuid));
         assertEquals("original backup", Files.readString(directory.resolve(uuid + ".v1.bak")));
     }
+    @Test void cumulativeMobKillsSurviveRestartAndOldSavesDefaultToZero() throws Exception {
+        UUID uuid = UUID.randomUUID(); var file = directory.resolve(uuid + ".json");
+        Files.writeString(file, "{\"schemaVersion\":2,\"entries\":{}}");
+        var store = new ProgressStore(directory);
+        assertEquals(0, store.get(uuid).mobKills);
+        store.get(uuid).mobKills = 25; store.changed(uuid); store.unload(uuid);
+        assertEquals(25, new ProgressStore(directory).get(uuid).mobKills);
+    }
+    @Test void negativeMobKillCountsAreProtectedFromOverwrite() throws Exception {
+        UUID uuid = UUID.randomUUID(); var file = directory.resolve(uuid + ".json");
+        String invalid = "{\"schemaVersion\":2,\"mobKills\":-1,\"entries\":{}}";
+        Files.writeString(file, invalid);
+        var store = new ProgressStore(directory); assertFalse(store.writable(uuid));
+        store.changed(uuid); assertFalse(store.save(uuid)); assertEquals(invalid, Files.readString(file));
+    }
 }
