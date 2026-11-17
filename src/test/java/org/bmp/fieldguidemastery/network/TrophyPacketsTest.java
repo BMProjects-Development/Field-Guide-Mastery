@@ -27,6 +27,17 @@ class TrophyPacketsTest {
         assertEquals(Set.of("OPEN", "SHARE"),
                 Arrays.stream(MasteryAction.Action.values()).map(Enum::name).collect(java.util.stream.Collectors.toSet()));
     }
+    @Test void medalNotesPreserveUnicodeNewlinesAndTheFullEditingLimit() {
+        String id = "fieldguidemastery:collection/category/fieldguide/animals/3/10";
+        roundTrip(MedalNotes.CODEC, new MedalNotes(id, "", false));
+        roundTrip(MedalNotes.CODEC, new MedalNotes(id, "Заметка о трофее\nSecond line", true));
+        roundTrip(MedalNotes.CODEC, new MedalNotes(id, "я".repeat(1024), true));
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            assertThrows(io.netty.handler.codec.EncoderException.class,
+                    () -> MedalNotes.CODEC.encode(buffer, new MedalNotes(id, "x".repeat(1025), true)));
+        } finally { buffer.release(); }
+    }
     @Test void customRulesAndNativeCategoryResourcesSurviveCatalogPaging() {
         var rules = new TrophyRules(5, List.of(20, 100, 700), .08, .03, .07, false);
         var category = new MasteryCatalog.CategoryView("pack:animals", "category.pack.animals", -2, "fieldguide:textures/gui/icons/book.png");

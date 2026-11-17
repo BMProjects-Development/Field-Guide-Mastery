@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.Item;
 import org.bmp.fieldguidemastery.network.EntryView;
 import java.util.*;
 
@@ -26,7 +27,6 @@ public final class TrophyVisuals {
     private final Set<String> unavailable = new HashSet<>();
     private Level level;
     public void full(GuiGraphics g, EntryView v, int cx, int cy, int size) {
-        if (!v.discovered()) return;
         if (v.milestone() != null) {
             g.blit(Constants.DEFAULT_ICON, cx - size / 2, cy - size / 2, 0, 0, size, size, size, size); return;
         }
@@ -45,14 +45,15 @@ public final class TrophyVisuals {
                     var variant = visual;
                     dummy = entities.computeIfAbsent(v.id() + "/" + visual.variantId(), key -> EntryRenderHelper.createVariantEntity(current, variant.displayId(), variant.nbt()));
                 }
-                EntryRenderHelper.renderVisualVariant(g, ge, visual, dummy, cx, cy, size, true, false, 1);
+                EntryRenderHelper.renderVisualVariant(g, ge, visual, dummy, cx, cy, size, v.discovered(), false, 1);
                 return;
             }
             Object core = EntryResolver.resolveRegistryObject(net.minecraft.resources.ResourceLocation.parse(v.target()));
             if (core instanceof EntityType<?> type && current != null) {
                 Entity entity = entities.computeIfAbsent(v.target(), key -> DummyEntities.create(type, current));
-                if (entity != null) EntryRenderHelper.renderEntityNormalized(g, entity, cx, cy, size, size, true, false, 1, true);
-            } else if (core instanceof Block block) EntryRenderHelper.renderBlock(g, block, cx, cy, size * .5f, true, false, 1);
+                if (entity != null) EntryRenderHelper.renderEntityNormalized(g, entity, cx, cy, size, size, v.discovered(), false, 1, true);
+            } else if (core instanceof Block block) EntryRenderHelper.renderBlock(g, block, cx, cy, size * .5f, v.discovered(), false, 1);
+            else if (core instanceof Item item) EntryRenderHelper.renderItem(g, item, cx, cy, size * .625f, v.discovered(), false, 1);
         } catch (RuntimeException e) {
             unavailable.add(v.target());
             com.mojang.logging.LogUtils.getLogger().warn("Cannot render Field Guide entry {}", v.id(), e);

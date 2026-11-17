@@ -27,13 +27,13 @@ public final class MasteryClientEvents {
         if (e.getEntity() == Minecraft.getInstance().player) e.setNewSpeed((float) (e.getNewSpeed() * (1 + MasteryClient.harvestBonus(e.getState().getBlock()))));
     }
     @SubscribeEvent public static void key(ScreenEvent.KeyPressed.Pre e) {
-        var screen = e.getScreen(); if (!(screen instanceof BookScreen || screen instanceof MasteryScreen)) return;
+        var screen = e.getScreen(); if (!(screen instanceof BookScreen || screen instanceof JournalScreen)) return;
         var focused = screen.getFocused();
         if (focused instanceof net.minecraft.client.gui.components.EditBox
                 || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextFieldWidget
                 || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextAreaWidget) return;
         if (OPEN.matches(e.getKeyCode(), e.getScanCode())) {
-            if (screen instanceof MasteryScreen) screen.onClose(); else MasteryClient.request(MasteryAction.Action.OPEN, "");
+            if (screen instanceof JournalScreen) screen.onClose(); else MasteryClient.request(MasteryAction.Action.OPEN, "");
             e.setCanceled(true);
         }
     }

@@ -9,4 +9,5 @@ public final class PlayerProgress {
     public boolean migrateDiscovery;
     public long mobKills;
     public Map<String, EntryProgress> entries = new LinkedHashMap<>();
+    public Map<String, String> medalNotes = new LinkedHashMap<>();
 }

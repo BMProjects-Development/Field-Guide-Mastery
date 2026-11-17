@@ -7,6 +7,12 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositione
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.function.Consumer;
+import com.evandev.fieldguide.client.ClientConstants;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ImageButton;
+import org.bmp.fieldguidemastery.network.MasteryCatalog;
 
 /** A compact, consistent journal canvas. Rendering and pointer input share the same GUI scale. */
 abstract class JournalScreen extends Screen {
@@ -15,13 +21,54 @@ abstract class JournalScreen extends Screen {
     private List<Component> tooltipSource;
     private List<FormattedCharSequence> tooltipLines = List.of();
     private int tooltipWidth;
+    private final List<GuideCategoryButton> categoryButtons = new ArrayList<>();
+    private Button tabsUp, tabsDown;
+    private int tabStart;
+    private String selectedCategory = "";
     protected JournalScreen(Component title) { super(title); }
     protected final void prepareJournal() {
         int realWidth = minecraft.getWindow().getGuiScaledWidth();
         int realHeight = minecraft.getWindow().getGuiScaledHeight();
-        journalScale = Math.min(1, Math.min(realWidth / (float) (JOURNAL_WIDTH + 28), realHeight / (float) (JOURNAL_HEIGHT + 28)));
+        journalScale = Math.min(1, Math.min(realWidth / (float) (JOURNAL_WIDTH + 56), realHeight / (float) (JOURNAL_HEIGHT + 60)));
         width = (int) Math.ceil(realWidth / journalScale);
         height = (int) Math.ceil(realHeight / journalScale);
+    }
+    protected final void initCategoryTabs(int x, int y, String selected, Consumer<String> onSelect) {
+        selectedCategory = selected;
+        categoryButtons.clear();
+        tabsUp = addRenderableWidget(new ImageButton(x - 24, y + 10, 24, 20, ClientConstants.TAB_UP_SPRITES,
+                b -> { tabStart--; updateCategoryTabs(selectedCategory); }));
+        tabsDown = addRenderableWidget(new ImageButton(x - 24, y + 170, 24, 20, ClientConstants.TAB_DOWN_SPRITES,
+                b -> { tabStart++; updateCategoryTabs(selectedCategory); }));
+        for (int i = 0; i < 6; i++) {
+            final int slot = i;
+            categoryButtons.add(addRenderableWidget(new GuideCategoryButton(x - 8, y + 32 + i * 23,
+                    () -> onSelect.accept(bookCategories().get(tabStart + slot).id()))));
+        }
+        var categories = bookCategories();
+        for (int i = 0; i < categories.size(); i++) if (categories.get(i).id().equals(selected)) {
+            if (i < tabStart || i >= tabStart + 6) tabStart = i;
+            break;
+        }
+        updateCategoryTabs(selected);
+    }
+    protected final List<MasteryCatalog.CategoryView> bookCategories() {
+        var categories = new ArrayList<MasteryCatalog.CategoryView>();
+        categories.add(new MasteryCatalog.CategoryView("", "mastery.category.all", -1));
+        categories.addAll(MasteryClient.categories());
+        return categories;
+    }
+    protected final void updateCategoryTabs(String selected) {
+        selectedCategory = selected;
+        var categories = bookCategories();
+        tabStart = Math.clamp(tabStart, 0, Math.max(0, categories.size() - 6));
+        tabsUp.visible = tabStart > 0;
+        tabsDown.visible = tabStart + 6 < categories.size();
+        for (int i = 0; i < categoryButtons.size(); i++) {
+            var button = categoryButtons.get(i);
+            button.visible = tabStart + i < categories.size();
+            if (button.visible) { var cat = categories.get(tabStart + i); button.category(cat, cat.id().equals(selected)); }
+        }
     }
     @Override public final void render(GuiGraphics g, int mx, int my, float dt) {
         super.renderBackground(g, mx, my, dt);

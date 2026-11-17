@@ -50,11 +50,17 @@ public final class MasteryClient {
         for (var v : packet.entries()) OWN.put(v.id(), v);
         revision++;
         if (packet.open()) {
-            var parent = mc.screen instanceof MasteryScreen page ? page.parent() : mc.screen;
+            var parent = mc.screen instanceof MasteryScreen page ? page.parent()
+                    : mc.screen instanceof TrophyScreen trophy ? trophy.collection().parent() : mc.screen;
             mc.setScreen(new MasteryScreen(packet.owner(), packet.ownerName(), packet.selected(), parent));
         }
     }
     public static void request(MasteryAction.Action action, String id) { PacketDistributor.sendToServer(new MasteryAction(action, id)); }
+    public static void requestMedalNotes(String id) { PacketDistributor.sendToServer(new MedalNotes(id, "", false)); }
+    public static void saveMedalNotes(String id, String text) { PacketDistributor.sendToServer(new MedalNotes(id, text, true)); }
+    public static void acceptMedalNotes(MedalNotes packet) {
+        if (Minecraft.getInstance().screen instanceof TrophyScreen trophy) trophy.acceptMedalNotes(packet.entry(), packet.text());
+    }
     public static double harvestBonus(Object block) {
         var id = com.evandev.fieldguide.entry.EntryResolver.getEntryId(block);
         return HARVEST_BONUSES.computeIfAbsent(id, key -> {

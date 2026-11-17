@@ -11,7 +11,7 @@ public final class GuideMasteryButton extends InkButton {
     private final AnimatedValue progress = new AnimatedValue(0);
     private long revision = -1;
     public GuideMasteryButton(int x, int y, Object entry) {
-        super(x + 164, y + 5, 116, 13, Component.empty(), () -> {
+        super(x + 164, y + 5, 116, 17, Component.empty(), () -> {
             var id = com.evandev.fieldguide.client.ClientFieldGuideManager.getEntryId(entry);
             if (id != null) MasteryClient.request(MasteryAction.Action.OPEN, id.toString());
         });
@@ -28,7 +28,8 @@ public final class GuideMasteryButton extends InkButton {
         progress.target(v.nextThreshold() <= 0 ? 1 : Math.min(1, v.actions() / (double) v.nextThreshold()), net.minecraft.Util.getMillis());
     }
     @Override protected void renderWidget(GuiGraphics g, int mx, int my, float dt) {
-        update(); super.renderWidget(g, mx, my, dt);
+        update(); renderHover(g);
+        MasteryUi.text(g, getMessage(), getX() + 3, getY(), width - 6, MasteryUi.textColor());
         MasteryUi.progress(g, getX() + 3, getY() + 11, width - 6, progress.value());
     }
 }

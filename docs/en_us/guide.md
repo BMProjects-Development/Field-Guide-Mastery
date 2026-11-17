@@ -28,9 +28,9 @@ No equipment slots, manual abilities or reward items are required. Previously ea
 
 ## Collection
 
-The left page contains search, a cycling filter and paged entries. Bookmarks use Field Guide's categories and have their own pagination. Filters show all entries, unlocked trophies or ongoing research.
+The first spread follows Field Guide's layout: a category cover, counter and original progress bar on the left, with recent trophies on the right. Later spreads use a 3×3 grid on each page. Search sits below the book; clicking the right heading cycles through all entries, unlocked trophies and ongoing research. Tabs use Field Guide's original categories, with arrows for extra categories.
 
-The right page shows the selected object, status, level and progress. Hover briefly over an entry or its details for exact requirements, the next level and passive bonuses. Undiscovered names and appearances remain hidden. Field Guide's category and search visibility settings are respected.
+Click a trophy to open a separate spread with a large preview on the left and information, progress and notes on the right. The bottom-right strip shows trophy levels in place of biomes. Locked levels carry a padlock; hovering reveals requirements and bonuses before they are unlocked. Use the arrows or mouse wheel to browse levels. Species notes are shared with the original Field Guide entry and saved by Field Guide; medal notes are saved in the player's Mastery progress on the server. Field Guide's setting that disables description editing also applies here. Undiscovered entries retain a silhouette and a hidden name; category and search visibility settings are respected.
 
 Collection milestones retain the existing achievements for researching multiple species, globally and per category. They are virtual achievements without equipment or currencies. Already earned milestones remain available when the pack catalog changes.
 

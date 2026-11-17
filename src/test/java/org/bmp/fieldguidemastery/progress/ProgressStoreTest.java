@@ -68,4 +68,31 @@ class ProgressStoreTest {
         var store = new ProgressStore(directory); assertFalse(store.writable(uuid));
         store.changed(uuid); assertFalse(store.save(uuid)); assertEquals(invalid, Files.readString(file));
     }
+    @Test void medalNotesSurviveRestartWithoutChangingSpeciesProgressAndDefaultEmptyInOldSaves() throws Exception {
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        Files.writeString(directory.resolve(first + ".json"), "{\"schemaVersion\":2,\"entries\":{}}");
+        var store = new ProgressStore(directory);
+        assertTrue(store.get(first).medalNotes.isEmpty());
+        String medal = new CollectionMilestones.Milestone("fieldguide:animals", 3, 10).id();
+        store.get(first).medalNotes.put(medal, "Трофей III\n" + "я".repeat(1000));
+        store.changed(first); store.unload(first);
+        var reloaded = new ProgressStore(directory);
+        assertEquals("Трофей III\n" + "я".repeat(1000), reloaded.get(first).medalNotes.get(medal));
+        assertTrue(reloaded.get(first).entries.isEmpty());
+        assertTrue(reloaded.get(second).medalNotes.isEmpty());
+        reloaded.get(first).medalNotes.remove(medal); reloaded.changed(first); reloaded.unload(first);
+        assertTrue(new ProgressStore(directory).get(first).medalNotes.isEmpty());
+    }
+    @Test void invalidMedalNotesProtectTheOriginalSave() throws Exception {
+        for (String note : new String[]{"null", "{\"entity:minecraft/cow\":\"bad key\"}",
+                "{\"fieldguidemastery:collection/1/10\":null}",
+                "{\"fieldguidemastery:collection/1/10\":\"" + "x".repeat(1025) + "\"}"}) {
+            UUID uuid = UUID.randomUUID(); var file = directory.resolve(uuid + ".json");
+            String invalid = "{\"schemaVersion\":2,\"entries\":{},\"medalNotes\":" + note + "}";
+            Files.writeString(file, invalid);
+            var store = new ProgressStore(directory);
+            assertFalse(store.writable(uuid)); store.changed(uuid);
+            assertFalse(store.save(uuid)); assertEquals(invalid, Files.readString(file));
+        }
+    }
 }

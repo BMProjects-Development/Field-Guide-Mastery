@@ -225,6 +225,16 @@ public final class MasteryServer {
             case SHARE -> { if (id != null) share(player, id); }
         }
     }
+    public static void medalNotes(ServerPlayer player, MedalNotes packet) {
+        if (store == null || rebuild || CollectionMilestones.parse(packet.entry()) == null
+                || packet.text().length() > 1024 || playerGoals(player).stream().noneMatch(g -> g.id().equals(packet.entry()))) return;
+        var notes = data(player).medalNotes;
+        if (packet.save()) {
+            if (!store.writable(player.getUUID()) || com.evandev.fieldguide.config.ServerConfig.getLocal().disableEditingDescriptions) return;
+            if (packet.text().isEmpty()) notes.remove(packet.entry()); else notes.put(packet.entry(), packet.text());
+            store.changed(player.getUUID()); store.save(player.getUUID());
+        } else PacketDistributor.sendToPlayer(player, new MedalNotes(packet.entry(), notes.getOrDefault(packet.entry(), ""), false));
+    }
     private static void celebrate(ServerPlayer player, EntryView entry, boolean first, int previousTier) {
         boolean bonus = previousTier <= 1 && (entry.attackBonus() > 0 || entry.defenceBonus() > 0 || entry.harvestBonus() > 0);
         if (player.connection.hasChannel(TrophyEarnedPacket.TYPE)) PacketDistributor.sendToPlayer(player, new TrophyEarnedPacket(entry, first, bonus));

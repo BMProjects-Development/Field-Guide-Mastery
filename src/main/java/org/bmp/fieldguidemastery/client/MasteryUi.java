@@ -1,16 +1,19 @@
 package org.bmp.fieldguidemastery.client;
 
 import com.evandev.fieldguide.Constants;
+import com.evandev.fieldguide.config.ClientConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import org.bmp.fieldguidemastery.network.EntryView;
 import org.bmp.fieldguidemastery.progress.TrophyTier;
 import java.util.*;
 
 public final class MasteryUi {
-    public static final int INK = 0xFF493B2D, MUTED = 0xFF776A56, ACCENT = 0xFF65764C, TRACK = 0xFFD6CBAF;
+    public static final int INK = 0xFF8A5E3B, MUTED = 0xFFC7A875, ACCENT = 0xFF704623;
+    private static final ResourceLocation PROGRESS = ResourceLocation.parse("fieldguide:widget/progress_bar_fill");
     private static float opacity = 1;
     public static void opacity(float alpha) { opacity = alpha; }
     public static int alpha(int color) { return (color & 0xFFFFFF) | (Math.max(4, Math.round((color >>> 24) * opacity)) << 24); }
@@ -22,8 +25,11 @@ public final class MasteryUi {
         g.drawString(font, fit(font, value.getString(), width), x, y, alpha(color), false);
     }
     public static void book(GuiGraphics g, int x, int y) {
+        book(g, x, y, Constants.JOURNAL_PAGE_TEXTURE);
+    }
+    public static void book(GuiGraphics g, int x, int y, ResourceLocation page) {
         g.blit(Constants.BOOK_TEXTURE, x, y, 0, 0, 300, 200, 300, 200);
-        g.blit(Constants.JOURNAL_PAGE_TEXTURE, x, y, 0, 0, 300, 200, 300, 200);
+        g.blit(page, x, y, 0, 0, 300, 200, 300, 200);
     }
     /** Reuse nine regions of the original toast, preserving its existing border at any panel size. */
     public static void panel(GuiGraphics g, int x, int y, int width, int height) {
@@ -38,9 +44,15 @@ public final class MasteryUi {
         }
     }
     public static void progress(GuiGraphics g, int x, int y, int width, double fraction) {
-        g.fill(x, y, x + width, y + 3, alpha(TRACK));
-        g.fill(x, y, x + (int) Math.round(width * Math.clamp(fraction, 0, 1)), y + 3, alpha(ACCENT));
+        // The original has a three-pixel cap at each end; retain both caps even at tiny values.
+        g.blit(Constants.TITLE_PAGE_TEXTURE, x, y, 3, 6, 41, 160, 3, 6, 300, 200);
+        g.blit(Constants.TITLE_PAGE_TEXTURE, x + 3, y, width - 6, 6, 44, 160, 77, 6, 300, 200);
+        g.blit(Constants.TITLE_PAGE_TEXTURE, x + width - 3, y, 3, 6, 121, 160, 3, 6, 300, 200);
+        if (fraction > 0) g.blitSprite(PROGRESS, x, y, Math.max(6, (int) (width * Math.clamp(fraction, 0, 1))), 6);
     }
+    public static int textColor() { return 0xFF000000 | ClientConfig.get().getTextColorInt(); }
+    public static int titleColor() { return 0xFF000000 | ClientConfig.get().getTextTitleColorInt(); }
+    public static int mutedColor() { return 0xFF000000 | ClientConfig.get().getTextMutedColorInt(); }
     public static Component status(EntryView v) {
         return Component.translatable(!v.discovered() ? "mastery.status.unknown" : v.researchedAt() > 0 ? "mastery.status.researched" : "mastery.status.practicing");
     }
