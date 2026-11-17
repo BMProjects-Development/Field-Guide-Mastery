@@ -92,7 +92,7 @@
   "mastery.medal.unavailable": "Отсутствующая категория",
   "mastery.save_unavailable": "Mastery не удалось прочитать ваш прогресс. Исходный файл защищён от перезаписи. Попросите администратора проверить журнал сервера.",
   "mastery.advancement.root": "Field Guide: Mastery",
-  "mastery.advancement.root.description": "Открывай мир, собирай трофеи и развивай мастерство.",
+  "mastery.advancement.root.description": "Главные рубежи. Все виды, уровни и медали — в коллекции Mastery (по умолчанию M).",
   "mastery.advancement.first_mob": "Первое знакомство",
   "mastery.advancement.first_mob.description": "Открой первое существо в Field Guide.",
   "mastery.advancement.first_trophy": "Начало коллекции",

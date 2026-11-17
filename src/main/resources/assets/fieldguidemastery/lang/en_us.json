@@ -92,7 +92,7 @@
   "mastery.medal.unavailable": "Unavailable category",
   "mastery.save_unavailable": "Mastery could not read your saved progress. The original file is protected. Ask the server owner to check the log.",
   "mastery.advancement.root": "Field Guide: Mastery",
-  "mastery.advancement.root.description": "Discover the world, earn trophies and develop your mastery.",
+  "mastery.advancement.root.description": "Main milestones. Browse all species, ranks and medals in the Mastery collection (M by default).",
   "mastery.advancement.first_mob": "First encounter",
   "mastery.advancement.first_mob.description": "Discover your first creature in Field Guide.",
   "mastery.advancement.first_trophy": "A collection begins",

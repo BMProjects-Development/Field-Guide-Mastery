@@ -38,15 +38,15 @@ Collection milestones retain the existing achievements for researching multiple 
 
 ## Advancements
 
-The standard Minecraft advancements screen has a **Field Guide: Mastery** overview tab and separate **Mastery: …** tabs for Field Guide categories, including creatures, monsters, plants, bosses and pack-defined categories. Discover an entry or earn a category medal to reveal its tab.
+The standard Minecraft advancements screen has one compact **Field Guide: Mastery** tab. With the default seven mastery ranks, it contains just 18 nodes including the root, regardless of the number of species or categories in the pack.
 
-The overview contains first discoveries, the first trophy, cumulative kill milestones and global collection medals. Species discoveries, trophy ranks and category medals appear in their category tabs. Medals form sequential chains by trophy count. Each species has one stable home when it belongs to multiple categories; bosses use the boss tab.
+The overview contains the first creature discovery, the first trophy, cumulative kill milestones and a short chain of one collection milestone per rank: normally 10 trophies at that rank. Catalogs smaller than 10 require the whole catalog instead. Browse species, plants, bosses and all medals in the collection (**M**), which already provides search, categories, filters and pages.
 
-- Discovering your first creature grants **First encounter**. Every creature and plant discovery also has its own advancement.
+- Discovering your first creature grants **First encounter**.
 - Cumulative kill milestones are 5, 10, 25, 50, 100, 250, 500 and 1000 mobs. Server-confirmed deaths credited to the player count, including peaceful mobs and species not yet discovered in the book. Players, armor stands, cancelled deaths, creative mode and spectators do not count.
-- Your first trophy, each trophy at each rank, and collection milestones receive separate advancements automatically with actual Mastery progress, including the special boss thresholds.
+- Species discoveries, each trophy at each rank, and all collection milestones still receive advancements automatically with actual Mastery progress, including the special boss thresholds. These records have no tree display, so they create no extra nodes, tabs or native toasts. Mastery notifications continue to work.
 
-Entry-specific advancements remain hidden until earned, preserving undiscovered species. Modded entries use Field Guide's catalog. Existing discoveries and trophies are credited automatically on login and data reload. Moving advancements between tabs retains their IDs and earned progress. The cumulative kill count survives restarts and starts with this version: the old practice counts cannot reconstruct a reliable total.
+Modded entries use Field Guide's catalog. Existing discoveries and trophies are credited automatically on login and data reload. The compact view retains all previous advancement IDs and earned progress; even completing the whole catalog cannot expand the tree. Explicit datapack advancement definitions take precedence and can customize the display. The cumulative kill count survives restarts and starts with the version that introduced it: the old practice counts cannot reconstruct a reliable total.
 
 ## Configuration
 

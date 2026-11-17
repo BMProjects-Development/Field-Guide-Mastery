@@ -20,12 +20,19 @@ public final class MasteryAdvancements {
     private static final Map<ResourceLocation, AdvancementHolder> GENERATED = new LinkedHashMap<>();
     private static final Map<ResourceLocation, AdvancementHolder> INSTALLED = new HashMap<>();
     private static final Map<String, String> COLLECTION_PARENTS = new HashMap<>();
+    private static final Map<String, String> OVERVIEW_PARENTS = new HashMap<>();
     private static final String CRITERION = "earned";
-    public static void clear() { GENERATED.clear(); INSTALLED.clear(); COLLECTION_PARENTS.clear(); }
+    public static void clear() { GENERATED.clear(); INSTALLED.clear(); COLLECTION_PARENTS.clear(); OVERVIEW_PARENTS.clear(); }
     private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("fieldguidemastery", path); }
 
     public static void rebuild(MinecraftServer server, int levels, List<CollectionMilestones.Milestone> goals) {
-        GENERATED.clear(); COLLECTION_PARENTS.clear();
+        GENERATED.clear(); COLLECTION_PARENTS.clear(); OVERVIEW_PARENTS.clear();
+        String medalParent = "first_trophy";
+        for (var goal : AdvancementMilestones.overviewCollections(goals)) {
+            String path = AdvancementMilestones.collection(goal.id());
+            OVERVIEW_PARENTS.put(path, medalParent);
+            medalParent = path;
+        }
         add("root", null, Items.BOOK, Component.translatable("mastery.advancement.root"),
                 Component.translatable("mastery.advancement.root.description"), false, false);
         add("first_mob", "root", Items.SPYGLASS, Component.translatable("mastery.advancement.first_mob"),
@@ -40,7 +47,7 @@ public final class MasteryAdvancements {
             parent = path;
         }
         for (var def : GuideCatalog.all().stream().sorted(Comparator.comparing(d -> d.id().toString())).toList())
-            ensureEntry(def.id().toString(), Component.translatable(def.nameKey()), def.plant(), levels);
+            ensureEntry(def.id().toString(), levels);
         for (var goal : goals.stream().sorted(Comparator.comparing(CollectionMilestones.Milestone::category)
                 .thenComparingInt(CollectionMilestones.Milestone::tier).thenComparingInt(CollectionMilestones.Milestone::count)).toList())
             ensureCollection(goal, collectionName(goal));
@@ -49,24 +56,34 @@ public final class MasteryAdvancements {
 
     private static boolean add(String path, String parent, ItemLike icon, Component title, Component description, boolean hidden, boolean toast) {
         if (GENERATED.containsKey(id(path))) return false;
-        var builder = Advancement.Builder.recipeAdvancement().addCriterion(CRITERION, CriteriaTriggers.IMPOSSIBLE.createCriterion(new ImpossibleTrigger.TriggerInstance()))
+        var builder = definition(parent)
                 .display(icon, title, description, parent == null ? ResourceLocation.withDefaultNamespace("textures/gui/advancements/backgrounds/stone.png") : null,
                         AdvancementType.TASK, toast, false, hidden);
-        if (parent != null) builder.parent(GENERATED.get(id(parent)));
         GENERATED.put(id(path), builder.build(id(path)));
         return true;
     }
 
-    private static boolean ensureEntry(String entry, Component name, boolean plant, int levels) {
+    private static Advancement.Builder definition(String parent) {
+        var builder = Advancement.Builder.recipeAdvancement().addCriterion(CRITERION,
+                CriteriaTriggers.IMPOSSIBLE.createCriterion(new ImpossibleTrigger.TriggerInstance()));
+        if (parent != null) builder.parent(GENERATED.get(id(parent)));
+        return builder;
+    }
+
+    /** Displayless definitions retain saved awards and datapack hooks without ever becoming tree widgets. */
+    private static boolean addRecord(String path, String parent) {
+        if (GENERATED.containsKey(id(path))) return false;
+        GENERATED.put(id(path), definition(parent).build(id(path)));
+        return true;
+    }
+
+    private static boolean ensureEntry(String entry, int levels) {
         String root = ensureCategory(entryCategory(entry));
         String parent = AdvancementMilestones.discovery(entry);
-        boolean changed = add(parent, root, plant ? Items.WHEAT : Items.SPYGLASS,
-                Component.translatable("mastery.advancement.discovery", name),
-                Component.translatable("mastery.advancement.discovery.description", name), true, true);
+        boolean changed = addRecord(parent, root);
         for (int rank = 1; rank <= levels; rank++) {
             String path = AdvancementMilestones.trophy(entry, rank);
-            changed |= add(path, parent, Items.GOLD_INGOT, Component.translatable("mastery.advancement.trophy", name, TrophyTier.label(rank)),
-                    Component.translatable("mastery.advancement.trophy.description", name, TrophyTier.label(rank)), true, true);
+            changed |= addRecord(path, parent);
             parent = path;
         }
         return changed;
@@ -78,16 +95,7 @@ public final class MasteryAdvancements {
     }
     private static String ensureCategory(String category) {
         String root = AdvancementMilestones.categoryRoot(category);
-        var nativeCategory = ServerFieldGuideManager.getInstance().getCategories().get(ResourceLocation.parse(category));
-        Component name = Component.translatable(nativeCategory == null ? "mastery.advancement.other" : nativeCategory.getTranslationKey());
-        ItemLike icon = switch (category) {
-            case "fieldguide:bosses" -> Items.DRAGON_HEAD;
-            case "fieldguide:monsters" -> Items.IRON_SWORD;
-            case "fieldguide:plants" -> Items.WHEAT;
-            default -> Items.SPYGLASS;
-        };
-        add(root, null, icon, Component.translatable("mastery.advancement.category", name),
-                Component.translatable("mastery.advancement.category.description", name), false, false);
+        addRecord(root, null);
         return root;
     }
 
@@ -102,8 +110,10 @@ public final class MasteryAdvancements {
         if (GENERATED.containsKey(id(path))) return false;
         String root = goal.category().isEmpty() ? "first_trophy" : ensureCategory(goal.category());
         String scope = goal.category() + "/" + goal.tier();
-        boolean changed = add(path, COLLECTION_PARENTS.getOrDefault(scope, root), Items.BOOK, name,
-                Component.translatable("mastery.advancement.collection.description"), true, true);
+        boolean changed = OVERVIEW_PARENTS.containsKey(path)
+                ? add(path, OVERVIEW_PARENTS.get(path), Items.BOOK, name,
+                        Component.translatable("mastery.advancement.collection.description"), false, true)
+                : addRecord(path, COLLECTION_PARENTS.getOrDefault(scope, root));
         COLLECTION_PARENTS.put(scope, path);
         return changed;
     }
@@ -138,7 +148,7 @@ public final class MasteryAdvancements {
             if (!goal.category().isEmpty()) grant(player, AdvancementMilestones.categoryRoot(goal.category()));
         } else {
             if (!entry.discovered()) return;
-            if (ensureEntry(entry.id(), Component.translatable(entry.nameKey()), entry.plant(), entry.tier())) install(player.getServer());
+            if (ensureEntry(entry.id(), entry.tier())) install(player.getServer());
             grant(player, AdvancementMilestones.categoryRoot(entryCategory(entry.id())));
             for (String path : AdvancementMilestones.entry(entry.id(), entry.plant(), true, entry.tier())) grant(player, path);
         }

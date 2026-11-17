@@ -14,6 +14,14 @@ public final class AdvancementMilestones {
         return boss ? "fieldguide:bosses" : categories.stream().sorted().findFirst().orElse("fieldguidemastery:other");
     }
 
+    /** One introductory global medal per rank; catalog size and category count cannot widen the overview. */
+    public static List<CollectionMilestones.Milestone> overviewCollections(Collection<CollectionMilestones.Milestone> goals) {
+        Map<Integer, CollectionMilestones.Milestone> first = new TreeMap<>();
+        for (var goal : goals) if (goal.category().isEmpty())
+            first.merge(goal.tier(), goal, (a, b) -> a.count() <= b.count() ? a : b);
+        return List.copyOf(first.values());
+    }
+
     public static List<String> entry(String id, boolean plant, boolean discovered, int tier) {
         if (!discovered) return List.of();
         List<String> result = new ArrayList<>();
