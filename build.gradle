@@ -25,6 +25,7 @@ base {
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.withSourcesJar()
 kotlin.jvmToolchain(21)
 
 neoForge {
@@ -147,6 +148,25 @@ tasks.named('jar') {
     exclude 'org/bmp/fieldguidemastery/gametest/**'
     exclude 'data/fieldguidemastery/structure/empty.nbt'
     exclude 'data/fieldguidemastery/fieldguide/**/mastery_qa.json'
+}
+
+tasks.named('sourcesJar') {
+    exclude 'org/bmp/fieldguidemastery/gametest/**'
+    exclude 'data/fieldguidemastery/structure/empty.nbt'
+    exclude 'data/fieldguidemastery/fieldguide/**/mastery_qa.json'
+}
+
+// Distribute only this mod and its documentation, without runtime dependencies.
+tasks.register('releaseBundle', Zip) {
+    dependsOn tasks.named('jar')
+    archiveFileName = "${mod_id}-${mod_version}.zip"
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from(tasks.named('jar')) { into 'mods' }
+    from('docs') { into 'docs' }
+    from('changelogs') { into 'changelogs' }
+    from('README.md')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 }
 
 // A missing property will result in an error. Properties are expanded using ${} Groovy notation.
