@@ -76,7 +76,8 @@ side = "BOTH"
 [[dependencies."${mod_id}"]]
 modId = "fieldguide"
 type = "required"
-versionRange = "[1.21.4+1.21.1]"
+# Require the baseline API while allowing newer Field Guide releases.
+versionRange = "[1.21.4+1.21.1,)"
 ordering = "AFTER"
 side = "BOTH"
 

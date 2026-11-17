@@ -2,6 +2,8 @@
 
 Build and run unit tests with `./gradlew build` (Windows: `./gradlew.bat build`) using Java 21. Dependency and game versions live in the build metadata. `./gradlew runClient` launches the development client.
 
+Pin dependency artifacts for reproducible compilation, but keep runtime mod dependency ranges open to newer releases. Use a minimum version only when required by the API; exact-version requirements and upper bounds need a confirmed incompatibility. Keep Minecraft and loader compatibility constraints aligned with the platforms actually supported.
+
 `server/MasteryServer` owns progression, confirmation time, passive bonuses, collection goals and player synchronization. `compat/GuideCatalog` indexes canonical entries and categories from the installed Field Guide. The original scan verifier and unlock logic are not replaced. A narrow unlock observer is needed because this Field Guide build exposes unlock hooks through optional KubeJS rather than a public NeoForge event. The same mixin suppresses native reward commands only while restoring legacy discoveries: its public grantXp=false flag disables XP but still executes commands. The entry screen accessor supplies the selected object to a normal `ScreenEvent.Init` extension.
 
 `progress/ResearchHold` is a server-tick confirmation with heartbeats and an explicit completion request. Disconnects, death, dimension changes and missed heartbeats cancel it. Server events verify committed deaths and harvests; peaceful care uses successful breeding, taming, shearing, milking, trading and golem repair. Do not grant progression directly from client packets.
