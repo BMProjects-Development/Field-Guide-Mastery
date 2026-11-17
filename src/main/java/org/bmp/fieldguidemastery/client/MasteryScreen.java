@@ -147,9 +147,6 @@ public final class MasteryScreen extends JournalScreen {
             if (entries.isEmpty()) MasteryUi.text(g, Component.translatable("mastery.empty"), x + 22, y + 90, 122, MasteryUi.mutedColor());
         }
         super.renderJournal(g, mx, my, dt);
-        for (var cell : cells) if (cell.visible && cell.isHoveredOrFocused()) {
-            journalTooltip(g, MasteryUi.tooltip(cell.view), mx, my, 1); break;
-        }
     }
     private void drawPage(GuiGraphics g, String number, int cx) {
         g.drawString(font, number, cx - font.width(number) / 2, y + 172, MasteryUi.mutedColor(), false);

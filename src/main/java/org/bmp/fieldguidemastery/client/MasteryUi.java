@@ -8,7 +8,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.bmp.fieldguidemastery.network.EntryView;
-import org.bmp.fieldguidemastery.progress.TrophyTier;
 import java.util.*;
 
 public final class MasteryUi {
@@ -57,29 +56,6 @@ public final class MasteryUi {
         return Component.translatable(!v.discovered() ? "mastery.status.unknown" : v.researchedAt() > 0 ? "mastery.status.researched" : "mastery.status.practicing");
     }
     public static Component action(EntryView v) { return Component.translatable("mastery.action." + v.interaction()); }
-    public static List<Component> tooltip(EntryView v) {
-        var lines = new ArrayList<Component>(); lines.add(v.displayName()); lines.add(status(v));
-        if (!v.discovered()) { lines.add(Component.translatable("mastery.scan_first")); return lines; }
-        if (v.milestone() != null) lines.add(v.collectionRequirement());
-        else lines.add(action(v));
-        if (v.interaction().equals("care")) lines.add(Component.translatable("mastery.action.care.details"));
-        lines.add(Component.translatable("mastery.progress.exact", v.actions(), v.nextThreshold() > 0 ? v.nextThreshold() : v.actions()));
-        if (v.tier() > 0) lines.add(Component.translatable("mastery.rank", TrophyTier.label(v.tier())));
-        if (v.tier() > 1 && v.milestone() == null) lines.add(Component.translatable("mastery.earned_levels", TrophyTier.label(v.tier())));
-        if (v.nextThreshold() > 0) {
-            lines.add(Component.translatable("mastery.remaining", Math.max(0, v.nextThreshold() - v.actions())));
-            if (v.researchedAt() > 0 && v.milestone() == null)
-                lines.add(Component.translatable("mastery.next_rank", TrophyTier.label(v.tier() + 1), v.nextThreshold()));
-        } else lines.add(Component.translatable("mastery.maximum"));
-        appendBonuses(lines, v);
-        return lines;
-    }
-    public static void appendBonuses(List<Component> lines, EntryView v) {
-        if (v.attackBonus() > 0) lines.add(Component.translatable("mastery.bonus.attack", percent(v.attackBonus())));
-        if (v.defenceBonus() > 0) lines.add(Component.translatable("mastery.bonus.defence", percent(v.defenceBonus())));
-        if (v.harvestBonus() > 0) lines.add(Component.translatable("mastery.bonus.harvest", percent(v.harvestBonus())));
-        if (v.attackBonus() == 0 && v.defenceBonus() == 0 && v.harvestBonus() == 0) lines.add(Component.translatable("mastery.bonus.none"));
-    }
     public static String percent(double value) { return String.format(Locale.ROOT, "%.1f", value * 100); }
     private MasteryUi() {}
 }

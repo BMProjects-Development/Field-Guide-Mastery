@@ -1,30 +1,54 @@
 package org.bmp.fieldguidemastery.client;
 
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.network.chat.Component;
 import org.bmp.fieldguidemastery.config.MasteryClientConfig;
 import org.bmp.fieldguidemastery.network.*;
 import java.util.*;
 
-/** Bounded, deduplicated notices; no state survives disconnects and no rendering thread is created. */
+/** Bounded, deduplicated notices sharing native toast slots with Field Guide and Minecraft. */
 public final class MasteryNotifications {
     private enum Kind { TROPHY, LEVEL }
-    private static final class Notice {
-        final EntryView entry;
+    private static final class Notice implements Toast {
+        EntryView entry;
         final Kind kind;
-        final boolean bonus;
-        final Component title, name, detail;
-        long start;
+        boolean bonus, dismissed, expiring;
+        final Component title;
+        Component name, detail;
         Notice(EntryView entry, Kind kind, boolean bonus) {
-            this.entry = entry; this.kind = kind; this.bonus = bonus;
+            this.kind = kind;
             title = Component.translatable("mastery.notice." + kind.name().toLowerCase(Locale.ROOT));
+            update(entry, bonus);
+        }
+        void update(EntryView entry, boolean bonus) {
+            this.entry = entry; this.bonus |= bonus;
             name = entry.displayName();
-            detail = bonus ? Component.translatable("mastery.notice.rank_bonus", entry.tier())
+            detail = this.bonus ? Component.translatable("mastery.notice.rank_bonus", entry.tier())
                     : kind == Kind.LEVEL ? Component.translatable("mastery.notice.rank", entry.tier())
                     : entry.tier() == 0 ? Component.translatable("mastery.notice.boss_next", org.bmp.fieldguidemastery.progress.BossRules.required(1))
                     : Component.translatable("mastery.notice.trophy_rank", entry.tier());
+        }
+        @Override public Object getToken() { return this; }
+        @Override public int width() { return 192; }
+        // Reserve two native slots: the three text rows need more than one 32-pixel slot.
+        @Override public int height() { return 48; }
+        @Override public Visibility render(GuiGraphics g, ToastComponent toasts, long visibleFor) {
+            if (dismissed || !enabled(kind) || Minecraft.getInstance().player == null) return Visibility.HIDE;
+            expiring = visibleFor >= MasteryClientConfig.NOTICE_MS.get() * toasts.getNotificationDisplayTimeMultiplier();
+            g.pose().pushPose();
+            try {
+                g.pose().translate(0, 2, 0);
+                g.setColor(1, 1, 1, 1); MasteryUi.opacity(1);
+                MasteryUi.panel(g, 0, 0, width(), 42);
+                MasteryUi.text(g, title, 32, 6, 154, MasteryUi.ACCENT);
+                MasteryUi.text(g, name, 32, 17, 154, MasteryUi.INK);
+                MasteryUi.text(g, detail, 32, 28, 154, MasteryUi.MUTED);
+                VISUALS.full(g, entry, 15, 20, 24);
+            } finally { g.flush(); g.setColor(1, 1, 1, 1); MasteryUi.opacity(1); g.pose().popPose(); }
+            return expiring ? Visibility.HIDE : Visibility.SHOW;
         }
     }
     private static final Deque<Notice> PENDING = new ArrayDeque<>();
@@ -42,49 +66,28 @@ public final class MasteryNotifications {
         if (!enabled(kind)) return;
         for (var pending : PENDING) if (pending.entry.id().equals(entry.id()) && pending.kind == kind) bonus |= pending.bonus;
         PENDING.removeIf(n -> n.entry.id().equals(entry.id()) && n.kind == kind);
-        for (int i = 0; i < ACTIVE.size(); i++) {
-            var n = ACTIVE.get(i);
-            if (n.entry.id().equals(entry.id()) && n.kind == kind) {
-                if (n.entry.tier() < entry.tier()) { var merged = new Notice(entry, kind, bonus || n.bonus); merged.start = n.start; ACTIVE.set(i, merged); }
-                return;
-            }
+        for (var notice : ACTIVE) if (!notice.dismissed && !notice.expiring && notice.entry.id().equals(entry.id()) && notice.kind == kind) {
+            if (notice.entry.tier() <= entry.tier()) notice.update(entry, bonus);
+            return;
         }
         while (PENDING.size() >= 24) PENDING.removeFirst();
         PENDING.addLast(new Notice(entry, kind, bonus));
     }
     public static void tick() {
-        long now = Util.getMillis();
-        ACTIVE.removeIf(n -> !enabled(n.kind) || now - n.start >= MasteryClientConfig.NOTICE_MS.get());
-        while (ACTIVE.size() > MasteryClientConfig.VISIBLE_NOTICES.get()) ACTIVE.removeLast();
+        var toasts = Minecraft.getInstance().getToasts();
+        ACTIVE.removeIf(notice -> {
+            if (!enabled(notice.kind)) notice.dismissed = true;
+            return notice.dismissed || toasts.getToast(Notice.class, notice) != notice;
+        });
+        while (ACTIVE.size() > MasteryClientConfig.VISIBLE_NOTICES.get()) ACTIVE.removeLast().dismissed = true;
         while (ACTIVE.size() < MasteryClientConfig.VISIBLE_NOTICES.get() && !PENDING.isEmpty()) {
-            var n = PENDING.removeFirst(); if (!enabled(n.kind)) continue; n.start = now; ACTIVE.add(n);
+            var notice = PENDING.removeFirst(); if (!enabled(notice.kind)) continue;
+            toasts.addToast(notice); ACTIVE.add(notice);
         }
         if (ACTIVE.isEmpty() && PENDING.isEmpty()) VISUALS.clear();
     }
-    public static void render(GuiGraphics g) {
-        var mc = Minecraft.getInstance(); if (mc.player == null || mc.options.hideGui) return;
-        long now = Util.getMillis();
-        int index = 0, screenWidth = mc.getWindow().getGuiScaledWidth(), screenHeight = mc.getWindow().getGuiScaledHeight();
-        float scale = Math.min(1, screenWidth / 208f);
-        for (var notice : ACTIVE) {
-            int age = (int) (now - notice.start), life = MasteryClientConfig.NOTICE_MS.get();
-            float alpha = AnimatedValue.fade(age, 200) * AnimatedValue.fade(life - age, 250);
-            float slide = MasteryClientConfig.ANIMATIONS.get() == MasteryClientConfig.Motion.FULL ? (1 - alpha) * 6 : 0;
-            if ((index + 1) * 46 * scale > screenHeight) break;
-            g.pose().pushPose();
-            try {
-                g.pose().translate(screenWidth - 196 * scale + slide, 6 + index * 46 * scale, 500);
-                g.pose().scale(scale, scale, 1); g.setColor(1, 1, 1, alpha);
-                MasteryUi.panel(g, 0, 0, 192, 42);
-                MasteryUi.opacity(alpha);
-                MasteryUi.text(g, notice.title, 32, 6, 154, MasteryUi.ACCENT);
-                MasteryUi.text(g, notice.name, 32, 17, 154, MasteryUi.INK);
-                MasteryUi.text(g, notice.detail, 32, 28, 154, MasteryUi.MUTED);
-                VISUALS.full(g, notice.entry, 15, 20, 24);
-            } finally { g.flush(); g.setColor(1, 1, 1, 1); MasteryUi.opacity(1); g.pose().popPose(); }
-            index++;
-        }
+    public static void clear() {
+        PENDING.clear(); ACTIVE.forEach(notice -> notice.dismissed = true); ACTIVE.clear(); VISUALS.clear();
     }
-    public static void clear() { PENDING.clear(); ACTIVE.clear(); VISUALS.clear(); }
     private MasteryNotifications() {}
 }

@@ -30,9 +30,9 @@ No equipment slots, manual abilities or reward items are required. Previously ea
 
 The first spread follows Field Guide's layout: a category cover, counter and original progress bar on the left, with recent trophies on the right. Later spreads use a 3×3 grid on each page. Search sits below the book; clicking the right heading cycles through all entries, unlocked trophies and ongoing research. Tabs use Field Guide's original categories, with arrows for extra categories.
 
-Click a trophy to open a separate spread with a large preview on the left and information, progress and notes on the right. Clicking a discovered preview plays its original mob, block or item sound and a short compression animation. Reduced and disabled animation settings are respected.
+Click a trophy to open a separate spread with the preview, level, bonuses, counter and progress bar on the left, and instructions and notes on the right. Clicking a discovered preview plays its original mob, block or item sound and a short compression animation. Reduced and disabled animation settings are respected. There is no preview hint or large collection hover card.
 
-The bottom-right strip shows trophy levels in place of biomes. Locked levels carry a padlock. Hovering displays requirements, progress and prospective bonuses directly on the page; clicking pins that level. Attack, defence or harvest bonuses use Field Guide's native attribute renderer with readable labels. Use the arrows or mouse wheel to browse levels. The title quill and bottom-left date refer to the latest earned trophy. Field Guide's date visibility and format settings apply, including in-game days and real dates. Old trophies without a recorded award time show the saved real research date labelled **Studied**; earning another rank replaces it with the new trophy's date.
+The bottom-right strip shows trophy levels in place of biomes. Locked levels carry a padlock. Hovering displays requirements, progress and prospective bonuses below the preview; clicking pins that level. Attack, defence or harvest bonuses use Field Guide's native attribute renderer with readable labels. Use the arrows or mouse wheel to browse levels. The latest trophy date appears only when hovering the title quill, in a standard Minecraft tooltip. Field Guide's date visibility and format settings apply, including in-game days and real dates. Old trophies without a recorded award time show the saved real research date labelled **Studied**; earning another rank replaces it with the new trophy's date.
 
 Species notes are shared with the original Field Guide entry and saved by Field Guide; medal notes are saved in the player's Mastery progress on the server. The notes editor scrolls. Field Guide's setting that disables description editing also applies here. Undiscovered entries retain a silhouette and a hidden name; category and search visibility settings are respected.
 
@@ -71,7 +71,7 @@ Client settings live independently in `config/fieldguidemastery-client.toml`:
 - `visibleNotices`: simultaneous notices, default two;
 - `introSeen`: whether the introductory explanation has been dismissed.
 
-Duplicate notices merge and the pending queue is bounded to 24. Ordinary intermediate progress appears in the book without a large notification.
+Duplicate notices merge and the pending queue is bounded to 24. Mastery cards use Minecraft's shared toast queue alongside Field Guide and advancements, so they do not overlap. Minecraft's notification display time accessibility setting also applies. Ordinary intermediate progress appears in the book without a large notification.
 
 ## Existing worlds
 

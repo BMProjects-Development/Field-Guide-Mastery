@@ -49,9 +49,5 @@ public final class MasteryClientEvents {
         int y = Math.max(0, Math.min(screen.height - 24, (screen.height - 200) / 2 + 65));
         e.addListener(new TrophyTabButton(x, y, () -> MasteryClient.request(MasteryAction.Action.OPEN, id)));
     }
-    @SubscribeEvent public static void render(ScreenEvent.Render.Post e) { MasteryNotifications.render(e.getGuiGraphics()); }
-    @SubscribeEvent public static void hud(RenderGuiEvent.Post e) {
-        if (Minecraft.getInstance().screen == null) MasteryNotifications.render(e.getGuiGraphics());
-    }
     private MasteryClientEvents() {}
 }
