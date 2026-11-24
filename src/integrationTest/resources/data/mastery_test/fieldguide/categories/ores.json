@@ -1,0 +1,5 @@
+{
+  "sort_index": 99,
+  "icon": "fieldguide:textures/gui/icons/ore.png",
+  "contents": [{"type": "entry", "id": "block:minecraft/diamond_ore"}]
+}

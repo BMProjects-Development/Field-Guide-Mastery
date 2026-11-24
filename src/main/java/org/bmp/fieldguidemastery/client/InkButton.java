@@ -1,15 +1,12 @@
 package org.bmp.fieldguidemastery.client;
 
 import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import java.time.Duration;
 
-/** Plain book text with a soft rectangular hover, without generated button artwork. */
 public class InkButton extends AbstractButton {
     private final Runnable action;
     private final AnimatedValue hover = new AnimatedValue(0);

@@ -16,10 +16,8 @@ import org.bmp.fieldguidemastery.progress.TrophyTier;
 
 import java.util.*;
 
-/** Field Guide's category cover followed by native-sized, eighteen-entry spreads. */
 public final class MasteryScreen extends JournalScreen {
     private enum Filter { ALL, OPEN, RESEARCH }
-    private final UUID owner;
     private final Screen parent;
     private final TrophyVisuals visuals = new TrophyVisuals();
     private final Cell[] cells = new Cell[18];
@@ -31,11 +29,13 @@ public final class MasteryScreen extends JournalScreen {
     private Button previous, next;
     private int x, y, page, total, unlocked;
     private long revision = -1;
+    private Component categoryTitle = Component.empty();
+    private List<net.minecraft.util.FormattedCharSequence> coverTitle = List.of(), introLines = List.of();
     private final AnimatedValue collectionProgress = new AnimatedValue(0);
 
-    public MasteryScreen(UUID owner, String ownerName, String selected, Screen parent) {
+    public MasteryScreen(String selected, Screen parent) {
         super(Component.translatable("mastery.collection"));
-        this.owner = owner; this.initialEntry = selected; this.parent = parent;
+        this.initialEntry = selected; this.parent = parent;
     }
     public Screen parent() { return parent; }
     String category() { return category; }
@@ -69,15 +69,21 @@ public final class MasteryScreen extends JournalScreen {
         refresh();
         if (initialEntry != null && !initialEntry.isBlank()) {
             String id = initialEntry; initialEntry = null;
-            if (MasteryClient.entry(owner, id) != null) openEntry(id);
+            if (MasteryClient.entry(id) != null) openEntry(id);
         }
     }
-    private void openEntry(String id) { minecraft.setScreen(new TrophyScreen(owner, id, this)); }
+    private void openEntry(String id) { minecraft.setScreen(new TrophyScreen(id, this)); }
     private int spreads() { return 1 + (entries.size() + 17) / 18; }
     private void refresh() {
         if (search == null) return;
-        revision = MasteryClient.revision(); updateCategoryTabs(category);
-        var collection = MasteryClient.collection(owner).stream().filter(v -> MasteryClient.inCategory(v.id(), category)).toList();
+        revision = MasteryClient.revision();
+        var activeCategory = bookCategories().stream().filter(c -> c.id().equals(category)).findFirst();
+        if (activeCategory.isEmpty()) category = "";
+        updateCategoryTabs(category);
+        categoryTitle = activeCategory.map(c -> Component.translatable(c.nameKey())).orElse(Component.translatable("mastery.collection"));
+        coverTitle = font.split(categoryTitle, 70);
+        introLines = font.split(Component.translatable("mastery.intro"), 118);
+        var collection = MasteryClient.collection().stream().filter(v -> MasteryClient.inCategory(v.id(), category)).toList();
         total = collection.size(); unlocked = (int) collection.stream().filter(v -> v.tier() > 0).count();
         String needle = query.strip().toLowerCase(Locale.ROOT);
         entries = collection.stream()
@@ -102,6 +108,7 @@ public final class MasteryScreen extends JournalScreen {
         }
         previous.visible = page > firstPage; next.visible = page + 1 < spreads();
         intro.visible = page == 0 && !MasteryClientConfig.INTRO_SEEN.get();
+        intro.setTooltip(Tooltip.create(Component.translatable("mastery.intro")));
         filterButton.setMessage(Component.translatable(page == 0 ? "mastery.recent" : "mastery.filter." + filter.name().toLowerCase(Locale.ROOT)));
         filterButton.setTooltip(Tooltip.create(Component.translatable("mastery.filter.hint")));
         collectionProgress.target(total == 0 ? 0 : unlocked / (double) total, Util.getMillis());
@@ -119,26 +126,28 @@ public final class MasteryScreen extends JournalScreen {
         if (vertical < 0 && next.visible) { page++; refresh(); return true; }
         return false;
     }
-    @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
+    @Override public void tick() {
         if (revision != MasteryClient.revision()) refresh();
+    }
+    @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
         MasteryUi.book(g, x, y, page == 0 ? Constants.TITLE_PAGE_TEXTURE : Constants.LIST_PAGE_TEXTURE);
-        Component categoryTitle = bookCategories().stream().filter(c -> c.id().equals(category)).findFirst()
-                .map(c -> Component.translatable(c.nameKey())).orElse(Component.translatable("mastery.collection"));
         if (page == 0) {
-            var lines = font.split(categoryTitle, 70);
-            int ty = y + 55 - (lines.size() > 2 ? 9 : 0);
-            for (var line : lines) { g.drawString(font, line, x + 83 - font.width(line) / 2, ty, MasteryUi.titleColor(), false); ty += 9; }
+            int ty = y + 55 - (coverTitle.size() > 2 ? 9 : 0);
+            for (var line : coverTitle) {
+                if (ty > y + 75) break;
+                g.drawString(font, line, x + 83 - font.width(line) / 2, ty, MasteryUi.titleColor(), false);
+                ty += 9;
+            }
             String count = String.valueOf(unlocked), all = String.valueOf(total);
             g.drawString(font, count, x + 69 - font.width(count) / 2, y + 145, MasteryUi.textColor(), false);
             g.drawString(font, all, x + 97 - font.width(all) / 2, y + 145, MasteryUi.textColor(), false);
-            MasteryUi.progress(g, x + 41, y + 160, 83, collectionProgress.value(Util.getMillis()));
+            if (MasteryClientConfig.INDICATORS.get()) MasteryUi.progress(g, x + 41, y + 160, 83, collectionProgress.value(Util.getMillis()));
             if (intro.visible) {
                 int iy = y + 89;
-                for (var line : font.split(Component.translatable("mastery.intro"), 118)) {
+                for (var line : introLines) {
                     if (iy > y + 116) break;
                     g.drawString(font, line, x + 24, iy, MasteryUi.textColor(), false); iy += 9;
                 }
-                intro.setTooltip(Tooltip.create(Component.translatable("mastery.intro")));
             }
         } else {
             MasteryUi.text(g, categoryTitle, x + 22, y + 27, 122, MasteryUi.mutedColor());
@@ -160,7 +169,7 @@ public final class MasteryScreen extends JournalScreen {
             g.blit(Constants.LIST_ENTRY_BACKGROUND_TEXTURE, getX(), getY(), 0, isHoveredOrFocused() ? 40 : 0, 40, 40, 40, 80);
             var medal = view.milestone();
             visuals.full(g, view, getX() + 20, getY() + (medal == null ? 20 : 16), medal == null ? 32 : 24);
-            if (view.tier() > 0 || medal != null) {
+            if (MasteryClientConfig.INDICATORS.get() && (view.tier() > 0 || medal != null)) {
                 String rank = medal == null ? TrophyTier.label(view.tier()) : medal.count() + " " + TrophyTier.label(medal.tier());
                 MasteryUi.text(g, Component.literal(rank), getX() + 2, getY() + 30, 36,
                         view.tier() > 0 ? MasteryUi.titleColor() : MasteryUi.mutedColor());

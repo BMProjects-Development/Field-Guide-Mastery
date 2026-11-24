@@ -2,7 +2,6 @@ package org.bmp.fieldguidemastery.client;
 
 import com.evandev.fieldguide.client.ClientFieldGuideManager;
 import com.evandev.fieldguide.client.gui.screens.BookScreen;
-import com.evandev.fieldguide.client.gui.screens.FieldGuideEntryScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -17,6 +16,13 @@ public final class MasteryClientEvents {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(MasteryClientEvents.class); modBus.addListener(MasteryClientEvents::keys);
     }
     private static void keys(RegisterKeyMappingsEvent e) { e.register(OPEN); }
+    static void updateBookmark() {
+        if (Minecraft.getInstance().screen instanceof BookScreen screen) {
+            for (var widget : screen.children()) {
+                if (widget instanceof TrophyTabButton button) button.visible = MasteryClient.enabled();
+            }
+        }
+    }
     @SubscribeEvent public static void tick(ClientTickEvent.Post e) {
         MasteryNotifications.tick();
         while (OPEN.consumeClick()) if (Minecraft.getInstance().player != null && Minecraft.getInstance().screen == null)
@@ -32,7 +38,7 @@ public final class MasteryClientEvents {
         if (focused instanceof net.minecraft.client.gui.components.EditBox
                 || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextFieldWidget
                 || focused instanceof com.evandev.fieldguide.client.gui.widget.BookTextAreaWidget) return;
-        if (OPEN.matches(e.getKeyCode(), e.getScanCode())) {
+        if (MasteryClient.enabled() && OPEN.matches(e.getKeyCode(), e.getScanCode())) {
             if (screen instanceof JournalScreen) screen.onClose(); else MasteryClient.request(MasteryAction.Action.OPEN, "");
             e.setCanceled(true);
         }
@@ -40,14 +46,16 @@ public final class MasteryClientEvents {
     @SubscribeEvent public static void screen(ScreenEvent.Init.Post e) {
         if (!(e.getScreen() instanceof BookScreen screen)) return;
         String selected = "";
-        if (screen instanceof FieldGuideEntryScreen entry) {
-            var id = ClientFieldGuideManager.getEntryId(((EntryScreenAccessor) entry).mastery$getEntry());
+        if (screen instanceof EntryScreenAccessor entry) {
+            var id = ClientFieldGuideManager.getEntryId(entry.mastery$getEntry());
             if (id != null) selected = id.toString();
         }
         String id = selected;
         int x = Math.max(0, Math.min(screen.width - 24, (screen.width + 300) / 2 - 3));
         int y = Math.max(0, Math.min(screen.height - 24, (screen.height - 200) / 2 + 65));
-        e.addListener(new TrophyTabButton(x, y, () -> MasteryClient.request(MasteryAction.Action.OPEN, id)));
+        var button = new TrophyTabButton(x, y, () -> MasteryClient.request(MasteryAction.Action.OPEN, id));
+        button.visible = MasteryClient.enabled();
+        e.addListener(button);
     }
     private MasteryClientEvents() {}
 }

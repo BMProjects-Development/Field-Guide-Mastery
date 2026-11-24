@@ -4,6 +4,5 @@
   "package": "org.bmp.fieldguidemastery.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["GuideProgressMixin", "ServerAdvancementManagerAccessor"],
-  "client": ["client.EntryScreenAccessor"],
   "injectors": {"defaultRequire": 1}
 }

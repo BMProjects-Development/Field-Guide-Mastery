@@ -49,12 +49,6 @@ public final class CollectionMilestones {
         goals.add(total);
         return List.copyOf(goals);
     }
-    public static List<Milestone> generate(int total, int tiers) {
-        var counts = thresholds(total);
-        List<Milestone> result = new ArrayList<>();
-        for (int tier = 1; tier <= tiers; tier++) for (int count : counts) result.add(new Milestone(tier, count));
-        return List.copyOf(result);
-    }
     /** Each real trophy counts once globally and once in each of its native categories. */
     public static Map<String, List<String>> group(Map<String, ? extends Collection<String>> memberships) {
         Map<String, Set<String>> groups = new TreeMap<>(); groups.put("", new LinkedHashSet<>());
@@ -68,37 +62,31 @@ public final class CollectionMilestones {
         groups.forEach((scope, ids) -> result.put(scope, List.copyOf(ids)));
         return Collections.unmodifiableMap(result);
     }
-    public static List<Milestone> generate(Map<String, ? extends Collection<String>> groups, int tiers) {
+    public static List<Milestone> generate(Map<String, List<String>> groups, int levels,
+                                           java.util.function.ToIntFunction<String> maxRank) {
         List<Milestone> result = new ArrayList<>();
-        groups.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(group -> {
-            for (var goal : generate(new HashSet<>(group.getValue()).size(), tiers))
-                result.add(new Milestone(group.getKey(), goal.tier(), goal.count()));
+        groups.forEach((scope, ids) -> {
+            int[] byLevel = new int[levels + 1];
+            for (var id : ids) byLevel[maxRank.applyAsInt(id)]++;
+            int eligible = 0;
+            for (int rank = levels; rank > 0; rank--) {
+                eligible += byLevel[rank];
+                for (int requirement : thresholds(eligible)) result.add(new Milestone(scope, rank, requirement));
+            }
         });
         return List.copyOf(result);
     }
     public static Map<String, List<Integer>> countByScope(Map<String, ? extends Collection<String>> groups,
-                                                         Map<String, EntryProgress> progress, int[] thresholds) {
-        return countByScope(groups, progress, thresholds, id -> false);
-    }
-    public static Map<String, List<Integer>> countByScope(Map<String, ? extends Collection<String>> groups,
-                                                         Map<String, EntryProgress> progress, int[] thresholds,
-                                                         java.util.function.Predicate<String> bosses) {
+                                                         int levels, java.util.function.ToIntFunction<String> rank) {
         Map<String, List<Integer>> result = new LinkedHashMap<>();
-        groups.forEach((scope, ids) -> result.put(scope, Arrays.stream(count(ids, progress, thresholds, bosses)).boxed().toList()));
+        groups.forEach((scope, ids) -> result.put(scope, Arrays.stream(count(ids, levels, rank)).boxed().toList()));
         return Map.copyOf(result);
     }
-    public static int[] count(Collection<String> catalog, Map<String, EntryProgress> progress, int[] thresholds) {
-        return count(catalog, progress, thresholds, id -> false);
-    }
-    public static int[] count(Collection<String> catalog, Map<String, EntryProgress> progress, int[] thresholds,
-                              java.util.function.Predicate<String> bosses) {
-        int tiers = thresholds.length + 1;
+    static int[] count(Collection<String> catalog, int tiers, java.util.function.ToIntFunction<String> rank) {
         int[] counts = new int[tiers + 1];
         for (String id : new HashSet<>(catalog)) {
             if (parse(id) != null) continue;
-            EntryProgress entry = progress.get(id);
-            if (entry == null || !entry.researched()) continue;
-            int tier = bosses.test(id) ? BossRules.tier(entry, tiers) : entry.tier(thresholds);
+            int tier = rank.applyAsInt(id);
             if (tier > 0) counts[Math.min(tiers, tier)]++;
         }
         for (int tier = tiers - 1; tier >= 1; tier--) counts[tier] += counts[tier + 1];

@@ -9,7 +9,6 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
-/** A native Field Guide bookmark using its atlas and existing book icon directly. */
 public final class TrophyTabButton extends InkButton {
     public static final int WIDTH = 24, HEIGHT = 24;
     private final ResourceLocation icon;

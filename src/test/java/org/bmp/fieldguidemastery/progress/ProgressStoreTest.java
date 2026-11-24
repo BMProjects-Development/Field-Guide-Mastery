@@ -29,7 +29,7 @@ class ProgressStoreTest {
         assertTrue(store.save(uuid));
         String migrated = Files.readString(file); assertFalse(migrated.contains("equippedMedals")); assertFalse(migrated.contains("claimedRewards"));
         var reloaded = new ProgressStore(directory).get(uuid);
-        assertEquals(3, reloaded.entries.size()); assertTrue(reloaded.imported); assertTrue(reloaded.migrateDiscovery);
+        assertEquals(3, reloaded.entries.size()); assertTrue(reloaded.migrateDiscovery);
     }
     @Test void rankAndIndependentPlayerStateSurviveUnloadAndReload() {
         var first = UUID.randomUUID(); var second = UUID.randomUUID(); var store = new ProgressStore(directory);
@@ -40,6 +40,19 @@ class ProgressStoreTest {
         assertEquals(25, loaded.actions); assertEquals(5, loaded.earnedTier); assertEquals(42, loaded.researchedAt);
         assertEquals(123456, loaded.lastTrophyAt); assertEquals(48000, loaded.lastTrophyGameTime);
         assertTrue(store.get(second).entries.isEmpty());
+    }
+    @Test void aFailedLogoutWriteCanRetryAndReleaseThePlayerFromMemory() throws Exception {
+        UUID uuid = UUID.randomUUID();
+        Path obstruction = Files.createDirectory(directory.resolve(uuid + ".json.tmp"));
+        var store = new ProgressStore(directory);
+        store.get(uuid).mobKills = 15;
+        store.changed(uuid);
+        store.unload(uuid);
+        assertNotNull(store.loaded(uuid));
+        Files.delete(obstruction);
+        store.saveAll();
+        assertNull(store.loaded(uuid));
+        assertEquals(15, new ProgressStore(directory).get(uuid).mobKills);
     }
     @Test void corruptedOrFutureSavesAreNeverOverwritten() throws Exception {
         for (String content : new String[]{"{invalid json", "{\"schemaVersion\":3,\"entries\":{}}", "{\"schemaVersion\":2,\"entries\":{\"x\":{\"actions\":-1}}}"}) {

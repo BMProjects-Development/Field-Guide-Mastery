@@ -6,7 +6,7 @@ public final class MasteryClientConfig {
     public enum Motion { FULL, REDUCED, OFF }
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.EnumValue<Motion> ANIMATIONS;
-    public static final ModConfigSpec.BooleanValue TROPHIES, LEVELS, INTRO_SEEN;
+    public static final ModConfigSpec.BooleanValue TROPHIES, LEVELS, INTRO_SEEN, TOOLTIPS, INDICATORS;
     public static final ModConfigSpec.IntValue NOTICE_MS, VISIBLE_NOTICES;
     static {
         var b = new ModConfigSpec.Builder();
@@ -16,6 +16,8 @@ public final class MasteryClientConfig {
         NOTICE_MS = b.translation("mastery.config.noticeMillis").defineInRange("noticeMillis", 3600, 1500, 15000);
         VISIBLE_NOTICES = b.translation("mastery.config.visibleNotices").defineInRange("visibleNotices", 2, 1, 4);
         INTRO_SEEN = b.translation("mastery.config.introSeen").define("introSeen", false);
+        TOOLTIPS = b.translation("mastery.config.tooltips").define("tooltips", true);
+        INDICATORS = b.translation("mastery.config.indicators").define("indicators", true);
         SPEC = b.build();
     }
     private MasteryClientConfig() {}

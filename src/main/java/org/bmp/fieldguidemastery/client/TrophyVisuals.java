@@ -20,7 +20,6 @@ import com.evandev.fieldguide.client.FieldGuideClient;
 import org.bmp.fieldguidemastery.network.EntryView;
 import java.util.*;
 
-/** Original Field Guide rendering; caches belong to the current screen or notification queue only. */
 public final class TrophyVisuals {
     private final Map<String, Entity> entities = new LinkedHashMap<>(32, .75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<String, Entity> e) { return size() > 32; }
@@ -80,7 +79,9 @@ public final class TrophyVisuals {
         if (core instanceof EntityType<?> type && mc.level != null) {
             Entity entity = entities.computeIfAbsent(view.target(), key -> DummyEntities.create(type, mc.level));
             if (entity != null) FieldGuideClient.playMobCry(entity);
-        } else if (core instanceof Block block) play(block.defaultBlockState().getSoundType().getBreakSound());
+        } else if (core instanceof Block block && mc.player != null && mc.level != null) {
+            play(block.defaultBlockState().getSoundType(mc.level, mc.player.blockPosition(), mc.player).getBreakSound());
+        }
         else if (core instanceof Item) play(SoundEvents.ITEM_PICKUP);
     }
     private static void play(SoundEvent sound) {

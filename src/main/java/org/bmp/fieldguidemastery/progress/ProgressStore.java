@@ -2,6 +2,7 @@ package org.bmp.fieldguidemastery.progress;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -14,16 +15,21 @@ public final class ProgressStore {
     private final Map<UUID, PlayerProgress> loaded = new HashMap<>();
     private final Set<UUID> dirty = new HashSet<>();
     private final Set<UUID> readOnly = new HashSet<>();
+    private final Set<UUID> pendingUnload = new HashSet<>();
 
     public ProgressStore(Path directory) { this.directory = directory; }
-    public PlayerProgress get(UUID uuid) { return loaded.computeIfAbsent(uuid, this::load); }
+    public PlayerProgress get(UUID uuid) {
+        pendingUnload.remove(uuid);
+        return loaded.computeIfAbsent(uuid, this::load);
+    }
+    public PlayerProgress loaded(UUID uuid) { return loaded.get(uuid); }
     public void changed(UUID uuid) { dirty.add(uuid); }
     private PlayerProgress load(UUID uuid) {
         Path path = directory.resolve(uuid + ".json");
-        if (!Files.exists(path)) return new PlayerProgress();
+        if (Files.notExists(path)) return new PlayerProgress();
         try (var reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            var json = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
-            int version = json.has("schemaVersion") ? json.get("schemaVersion").getAsInt() : 1;
+            var json = JsonParser.parseReader(reader).getAsJsonObject();
+            int version = json.has("schemaVersion") ? Integer.parseInt(json.get("schemaVersion").toString()) : 1;
             PlayerProgress data = GSON.fromJson(json, PlayerProgress.class);
             if (data == null || version < 1 || version > 2 || data.entries == null || data.medalNotes == null || data.mobKills < 0)
                 throw new IOException("Unsupported or invalid mastery save");
@@ -64,6 +70,17 @@ public final class ProgressStore {
             return true;
         } catch (IOException e) { LogUtils.getLogger().error("Cannot save mastery for {}", uuid, e); return false; }
     }
-    public void saveAll() { for (UUID uuid : List.copyOf(dirty)) save(uuid); }
-    public void unload(UUID uuid) { save(uuid); if (!dirty.contains(uuid)) { loaded.remove(uuid); readOnly.remove(uuid); } }
+    public void saveAll() {
+        for (UUID uuid : List.copyOf(dirty)) {
+            if (save(uuid) && pendingUnload.remove(uuid)) loaded.remove(uuid);
+        }
+    }
+    public void unload(UUID uuid) {
+        if (dirty.contains(uuid) && !save(uuid)) {
+            pendingUnload.add(uuid);
+            return;
+        }
+        loaded.remove(uuid);
+        readOnly.remove(uuid);
+    }
 }

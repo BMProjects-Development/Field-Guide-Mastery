@@ -23,9 +23,6 @@ public final class MasteryUi {
         var font = Minecraft.getInstance().font;
         g.drawString(font, fit(font, value.getString(), width), x, y, alpha(color), false);
     }
-    public static void book(GuiGraphics g, int x, int y) {
-        book(g, x, y, Constants.JOURNAL_PAGE_TEXTURE);
-    }
     public static void book(GuiGraphics g, int x, int y, ResourceLocation page) {
         g.blit(Constants.BOOK_TEXTURE, x, y, 0, 0, 300, 200, 300, 200);
         g.blit(page, x, y, 0, 0, 300, 200, 300, 200);
@@ -52,9 +49,6 @@ public final class MasteryUi {
     public static int textColor() { return 0xFF000000 | ClientConfig.get().getTextColorInt(); }
     public static int titleColor() { return 0xFF000000 | ClientConfig.get().getTextTitleColorInt(); }
     public static int mutedColor() { return 0xFF000000 | ClientConfig.get().getTextMutedColorInt(); }
-    public static Component status(EntryView v) {
-        return Component.translatable(!v.discovered() ? "mastery.status.unknown" : v.researchedAt() > 0 ? "mastery.status.researched" : "mastery.status.practicing");
-    }
     public static Component action(EntryView v) { return Component.translatable("mastery.action." + v.interaction()); }
     public static String percent(double value) { return String.format(Locale.ROOT, "%.1f", value * 100); }
     private MasteryUi() {}

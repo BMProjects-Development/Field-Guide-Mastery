@@ -1,0 +1,5 @@
+{
+  "sort_index": 100,
+  "icon": "fieldguide:textures/gui/icons/book.png",
+  "contents": [{"type": "entry", "id": "entity:minecraft/sheep"}, {"type": "entry", "id": "entity:minecraft/rabbit"}]
+}

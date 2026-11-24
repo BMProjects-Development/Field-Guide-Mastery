@@ -1,6 +1,5 @@
 package org.bmp.fieldguidemastery.server;
 
-import com.evandev.fieldguide.server.ServerFieldGuideManager;
 import net.minecraft.advancements.*;
 import net.minecraft.advancements.critereon.ImpossibleTrigger;
 import net.minecraft.network.chat.Component;
@@ -25,8 +24,13 @@ public final class MasteryAdvancements {
     public static void clear() { GENERATED.clear(); INSTALLED.clear(); COLLECTION_PARENTS.clear(); OVERVIEW_PARENTS.clear(); }
     private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("fieldguidemastery", path); }
 
-    public static void rebuild(MinecraftServer server, int levels, List<CollectionMilestones.Milestone> goals) {
+    public static void rebuild(MinecraftServer server, Map<String, MasteryProfile> profiles,
+                               List<CollectionMilestones.Milestone> goals, boolean enabled) {
         GENERATED.clear(); COLLECTION_PARENTS.clear(); OVERVIEW_PARENTS.clear();
+        if (!enabled) {
+            if (!INSTALLED.isEmpty()) install(server);
+            return;
+        }
         String medalParent = "first_trophy";
         for (var goal : AdvancementMilestones.overviewCollections(goals)) {
             String path = AdvancementMilestones.collection(goal.id());
@@ -46,8 +50,8 @@ public final class MasteryAdvancements {
                     Component.translatable("mastery.advancement.kills.description", goal), false, true);
             parent = path;
         }
-        for (var def : GuideCatalog.all().stream().sorted(Comparator.comparing(d -> d.id().toString())).toList())
-            ensureEntry(def.id().toString(), levels);
+        profiles.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .forEach(entry -> ensureEntry(entry.getKey(), entry.getValue().levels()));
         for (var goal : goals.stream().sorted(Comparator.comparing(CollectionMilestones.Milestone::category)
                 .thenComparingInt(CollectionMilestones.Milestone::tier).thenComparingInt(CollectionMilestones.Milestone::count)).toList())
             ensureCollection(goal, collectionName(goal));
@@ -100,7 +104,7 @@ public final class MasteryAdvancements {
     }
 
     private static Component collectionName(CollectionMilestones.Milestone goal) {
-        var category = goal.category().isEmpty() ? null : ServerFieldGuideManager.getInstance().getCategories().get(ResourceLocation.parse(goal.category()));
+        var category = goal.category().isEmpty() ? null : GuideCatalog.categories().get(ResourceLocation.parse(goal.category()));
         Component scope = Component.translatable(goal.category().isEmpty() ? "mastery.medal.global"
                 : category == null ? "mastery.medal.unavailable" : category.getTranslationKey());
         return Component.translatable("mastery.advancement.collection", goal.count(), TrophyTier.label(goal.tier()), scope);

@@ -9,7 +9,6 @@ import org.bmp.fieldguidemastery.config.MasteryClientConfig;
 import org.bmp.fieldguidemastery.network.*;
 import java.util.*;
 
-/** Bounded, deduplicated notices sharing native toast slots with Field Guide and Minecraft. */
 public final class MasteryNotifications {
     private enum Kind { TROPHY, LEVEL }
     private static final class Notice implements Toast {
@@ -28,7 +27,7 @@ public final class MasteryNotifications {
             name = entry.displayName();
             detail = this.bonus ? Component.translatable("mastery.notice.rank_bonus", entry.tier())
                     : kind == Kind.LEVEL ? Component.translatable("mastery.notice.rank", entry.tier())
-                    : entry.tier() == 0 ? Component.translatable("mastery.notice.boss_next", org.bmp.fieldguidemastery.progress.BossRules.required(1))
+                    : entry.tier() == 0 ? Component.translatable("mastery.notice.boss_next", entry.nextThreshold())
                     : Component.translatable("mastery.notice.trophy_rank", entry.tier());
         }
         @Override public Object getToken() { return this; }
@@ -80,6 +79,7 @@ public final class MasteryNotifications {
             return notice.dismissed || toasts.getToast(Notice.class, notice) != notice;
         });
         while (ACTIVE.size() > MasteryClientConfig.VISIBLE_NOTICES.get()) ACTIVE.removeLast().dismissed = true;
+        if (Minecraft.getInstance().screen instanceof JournalScreen) return;
         while (ACTIVE.size() < MasteryClientConfig.VISIBLE_NOTICES.get() && !PENDING.isEmpty()) {
             var notice = PENDING.removeFirst(); if (!enabled(notice.kind)) continue;
             toasts.addToast(notice); ACTIVE.add(notice);

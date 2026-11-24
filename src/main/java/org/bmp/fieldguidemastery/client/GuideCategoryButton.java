@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.bmp.fieldguidemastery.network.MasteryCatalog;
 
-/** References Field Guide's original tab atlas and the category's own resource-pack icon. */
 public final class GuideCategoryButton extends InkButton {
     private static final ResourceLocation WIDGETS = ResourceLocation.parse("fieldguide:textures/gui/widgets.png");
     private ResourceLocation icon = ResourceLocation.parse("fieldguide:textures/gui/icons/book.png");

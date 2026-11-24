@@ -38,26 +38,4 @@ public final class EntryProgress {
         if (other.researchedAt > 0) researchedAt = researchedAt == 0 ? other.researchedAt : Math.min(researchedAt, other.researchedAt);
         variants.addAll(other.variants);
     }
-    public int tier(int[] thresholds) {
-        if (!researched()) return 0;
-        int tier = 1;
-        for (int threshold : thresholds) if (actions >= threshold) tier++;
-        return Math.max(tier, earnedTier);
-    }
-    public static int[] validateThresholds(Iterable<? extends Integer> values) {
-        java.util.ArrayList<Integer> result = new java.util.ArrayList<>();
-        int previous = 0;
-        for (Integer value : values) {
-            if (result.size() >= 4096) throw new IllegalArgumentException("Too many mastery thresholds");
-            if (value == null || value <= previous) throw new IllegalArgumentException("Thresholds must increase");
-            result.add(value);
-            previous = value;
-        }
-        if (result.isEmpty()) throw new IllegalArgumentException("At least one threshold is required");
-        return result.stream().mapToInt(Integer::intValue).toArray();
-    }
-    public static double bonus(int tier, int maxTier, double cap) {
-        if (tier <= 1 || maxTier <= 1) return 0;
-        return Math.max(0, cap) * Math.min(1, (double) (tier - 1) / (maxTier - 1));
-    }
 }

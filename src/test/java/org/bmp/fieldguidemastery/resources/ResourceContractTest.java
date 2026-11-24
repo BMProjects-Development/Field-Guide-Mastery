@@ -39,6 +39,8 @@ class ResourceContractTest {
     @Test void mixinsContainOnlyNativeUnlockObservationAndRequiredAccessors() throws Exception {
         var json = JsonParser.parseString(Files.readString(ROOT.resolve("resources/fieldguidemastery.mixins.json"))).getAsJsonObject();
         assertEquals(List.of("GuideProgressMixin", "ServerAdvancementManagerAccessor"), json.getAsJsonArray("mixins").asList().stream().map(JsonElement::getAsString).toList());
-        assertEquals(List.of("client.EntryScreenAccessor"), json.getAsJsonArray("client").asList().stream().map(JsonElement::getAsString).toList());
+        var client = JsonParser.parseString(Files.readString(ROOT.resolve("resources/fieldguidemastery.client.mixins.json"))).getAsJsonObject();
+        assertFalse(client.get("required").getAsBoolean());
+        assertEquals(List.of("EntryScreenAccessor"), client.getAsJsonArray("client").asList().stream().map(JsonElement::getAsString).toList());
     }
 }

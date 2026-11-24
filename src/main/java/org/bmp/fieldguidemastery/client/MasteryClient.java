@@ -1,12 +1,13 @@
 package org.bmp.fieldguidemastery.client;
 
 import com.evandev.fieldguide.client.ClientFieldGuideManager;
+import com.evandev.fieldguide.client.FieldGuideClient;
 import com.evandev.fieldguide.config.ServerConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.bmp.fieldguidemastery.network.*;
-import org.bmp.fieldguidemastery.progress.TrophyRules;
+import org.bmp.fieldguidemastery.progress.MasteryProfile;
 import java.util.*;
 
 public final class MasteryClient {
@@ -14,16 +15,30 @@ public final class MasteryClient {
     private static final Map<String, TrophyDefinition> CATALOG = new LinkedHashMap<>(), PENDING = new LinkedHashMap<>();
     private static final Map<String, MasteryCatalog.CategoryView> CATEGORIES = new LinkedHashMap<>(), PENDING_CATEGORIES = new LinkedHashMap<>();
     private static final Map<ResourceLocation, Double> HARVEST_BONUSES = new HashMap<>();
-    private static TrophyRules rules;
+    private static boolean enabled;
+    private static int collectionLevels;
     private static long revision;
     public static long revision() { return revision; }
-    public static TrophyRules rules() { return rules; }
-    public static Collection<TrophyDefinition> catalog() { return CATALOG.values(); }
+    public static boolean enabled() { return enabled; }
+    public static int collectionLevels() { return collectionLevels; }
+    public static MasteryProfile profile(String id) {
+        var definition = CATALOG.get(id);
+        return definition == null ? null : definition.profile();
+    }
     public static void acceptCatalog(MasteryCatalog packet) {
         if (packet.reset()) { PENDING.clear(); PENDING_CATEGORIES.clear(); }
         packet.entries().forEach(e -> PENDING.put(e.id(), e)); packet.categories().forEach(c -> PENDING_CATEGORIES.put(c.id(), c));
         if (packet.complete()) {
-            CATALOG.clear(); CATALOG.putAll(PENDING); CATEGORIES.clear(); CATEGORIES.putAll(PENDING_CATEGORIES); rules = packet.rules(); HARVEST_BONUSES.clear(); revision++;
+            CATALOG.clear(); CATALOG.putAll(PENDING);
+            CATEGORIES.clear(); CATEGORIES.putAll(PENDING_CATEGORIES);
+            PENDING.clear(); PENDING_CATEGORIES.clear();
+            enabled = packet.enabled(); collectionLevels = packet.collectionLevels();
+            HARVEST_BONUSES.clear(); revision++;
+            if (!enabled && Minecraft.getInstance().screen instanceof JournalScreen screen) {
+                screen.onClose();
+                if (Minecraft.getInstance().screen instanceof JournalScreen parent) parent.onClose();
+            }
+            MasteryClientEvents.updateBookmark();
         }
     }
     public static List<MasteryCatalog.CategoryView> categories() {
@@ -34,35 +49,44 @@ public final class MasteryClient {
     public static boolean inCategory(String id, String category) {
         var def = CATALOG.get(id); return category.isEmpty() || def != null && def.categories().contains(category);
     }
-    public static EntryView entry(UUID owner, String id) {
+    public static EntryView entry(String id) {
         var v = OWN.get(id); var def = CATALOG.get(id);
-        return v != null ? v : def == null || rules == null ? null : def.undiscovered(rules.practice());
+        return def == null ? null : v == null ? def.undiscovered() : v;
     }
-    public static Map<String, EntryView> entries(UUID owner) { return Collections.unmodifiableMap(OWN); }
-    public static List<EntryView> collection(UUID owner) { return CATALOG.keySet().stream().map(id -> entry(owner, id)).filter(Objects::nonNull).toList(); }
-    public static EntryView entry(Object entry) {
-        ResourceLocation id = ClientFieldGuideManager.getEntryId(entry); return id == null ? null : OWN.get(id.toString());
-    }
+    public static List<EntryView> collection() { return CATALOG.keySet().stream().map(MasteryClient::entry).toList(); }
     public static void accept(MasterySnapshot packet) {
         var mc = Minecraft.getInstance(); if (mc.player == null || !mc.player.getUUID().equals(packet.owner())) return;
         if (packet.reset()) OWN.clear();
-        if (packet.reset() || !packet.entries().isEmpty()) HARVEST_BONUSES.clear();
-        for (var v : packet.entries()) OWN.put(v.id(), v);
-        revision++;
-        if (packet.open()) {
+        boolean changed = packet.reset();
+        if (packet.reset()) HARVEST_BONUSES.clear();
+        for (var v : packet.entries()) {
+            var previous = OWN.put(v.id(), v);
+            if (!v.equals(previous)) changed = true;
+            if (v.plant() && (previous == null ? v.harvestBonus() != 0 : previous.harvestBonus() != v.harvestBonus())) {
+                HARVEST_BONUSES.clear();
+            }
+        }
+        if (changed) revision++;
+        if (packet.open() && FieldGuideClient.canOpenGuide()) {
             var parent = mc.screen instanceof MasteryScreen page ? page.parent()
                     : mc.screen instanceof TrophyScreen trophy ? trophy.collection().parent() : mc.screen;
-            mc.setScreen(new MasteryScreen(packet.owner(), packet.ownerName(), packet.selected(), parent));
+            mc.setScreen(new MasteryScreen(packet.selected(), parent));
         }
     }
-    public static void request(MasteryAction.Action action, String id) { PacketDistributor.sendToServer(new MasteryAction(action, id)); }
+    public static void request(MasteryAction.Action action, String id) {
+        if (enabled && (action != MasteryAction.Action.OPEN || FieldGuideClient.canOpenGuide())) {
+            PacketDistributor.sendToServer(new MasteryAction(action, id));
+        }
+    }
     public static void requestMedalNotes(String id) { PacketDistributor.sendToServer(new MedalNotes(id, "", false)); }
     public static void saveMedalNotes(String id, String text) { PacketDistributor.sendToServer(new MedalNotes(id, text, true)); }
     public static void acceptMedalNotes(MedalNotes packet) {
         if (Minecraft.getInstance().screen instanceof TrophyScreen trophy) trophy.acceptMedalNotes(packet.entry(), packet.text());
     }
     public static double harvestBonus(Object block) {
+        if (!enabled) return 0;
         var id = com.evandev.fieldguide.entry.EntryResolver.getEntryId(block);
+        if (id == null) return 0;
         return HARVEST_BONUSES.computeIfAbsent(id, key -> {
             double maximum = 0;
             for (var entry : ClientFieldGuideManager.getInstance().getEntriesForTarget(block)) {
@@ -74,7 +98,7 @@ public final class MasteryClient {
     }
     public static void clear() {
         OWN.clear(); CATALOG.clear(); PENDING.clear(); CATEGORIES.clear(); PENDING_CATEGORIES.clear(); HARVEST_BONUSES.clear();
-        MasteryNotifications.clear(); rules = null; revision++;
+        MasteryNotifications.clear(); enabled = false; collectionLevels = 0; revision++;
     }
     private MasteryClient() {}
 }

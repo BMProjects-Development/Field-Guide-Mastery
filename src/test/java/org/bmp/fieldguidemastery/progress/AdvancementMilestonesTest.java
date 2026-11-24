@@ -11,7 +11,7 @@ class AdvancementMilestonesTest {
             var entries = java.util.stream.IntStream.range(0, total).mapToObj(i -> "entity:pack/species_" + i).toList();
             groups.put("", entries);
             for (int category = 0; category < 50; category++) groups.put("pack:category_" + category, entries);
-            var goals = new ArrayList<>(CollectionMilestones.generate(groups, 7));
+            var goals = new ArrayList<>(CollectionMilestones.generate(groups, 7, id -> 7));
             Collections.shuffle(goals, new Random(17));
             var overview = AdvancementMilestones.overviewCollections(goals);
             assertEquals(7, overview.size());

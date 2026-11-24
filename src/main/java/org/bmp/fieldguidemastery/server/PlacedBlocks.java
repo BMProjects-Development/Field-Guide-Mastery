@@ -8,14 +8,14 @@ import net.minecraft.world.level.saveddata.SavedData;
 import java.util.*;
 
 /** Persistent player-placement markers prevent place/break loops across server restarts. */
-public final class PlacedPlants extends SavedData {
+public final class PlacedBlocks extends SavedData {
     private final Map<String, Set<Long>> positions = new HashMap<>();
-    public static PlacedPlants get(ServerLevel level) {
+    public static PlacedBlocks get(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(PlacedPlants::new, PlacedPlants::load), "fieldguidemastery_placements");
+                new SavedData.Factory<>(PlacedBlocks::new, PlacedBlocks::load), "fieldguidemastery_placements");
     }
-    private static PlacedPlants load(CompoundTag tag, HolderLookup.Provider registries) {
-        PlacedPlants data = new PlacedPlants();
+    private static PlacedBlocks load(CompoundTag tag, HolderLookup.Provider registries) {
+        PlacedBlocks data = new PlacedBlocks();
         CompoundTag worlds = tag.getCompound("worlds");
         for (String key : worlds.getAllKeys()) {
             Set<Long> set = new HashSet<>();
@@ -28,9 +28,6 @@ public final class PlacedPlants extends SavedData {
         return positions.getOrDefault(level.dimension().location().toString(), Set.of()).contains(pos.asLong());
     }
     public void add(ServerLevel level, BlockPos pos) {
-        // Only track plants which the catalog manages, not every placed block in the world.
-        var id = com.evandev.fieldguide.entry.EntryResolver.getEntryId(level.getBlockState(pos).getBlock());
-        if (org.bmp.fieldguidemastery.compat.GuideCatalog.forTarget(id).isEmpty()) return;
         if (positions.computeIfAbsent(level.dimension().location().toString(), k -> new HashSet<>()).add(pos.asLong()))
             setDirty();
     }

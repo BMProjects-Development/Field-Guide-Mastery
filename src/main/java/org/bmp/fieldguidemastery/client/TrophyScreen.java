@@ -4,6 +4,7 @@ import com.evandev.fieldguide.Constants;
 import com.evandev.fieldguide.api.attribute.GuideAttribute;
 import com.evandev.fieldguide.client.ClientConstants;
 import com.evandev.fieldguide.client.ClientFieldGuideManager;
+import com.evandev.fieldguide.client.FieldGuideClient;
 import com.evandev.fieldguide.client.gui.screens.FieldGuideCategoryScreen;
 import com.evandev.fieldguide.client.gui.screens.FieldGuideEntryScreen;
 import com.evandev.fieldguide.client.gui.util.EntryAttributesRenderer;
@@ -26,9 +27,7 @@ import java.text.DateFormat;
 import java.util.*;
 import java.util.stream.IntStream;
 
-/** Native detail paper, attributes, notes, award quill and a five-slot rank strip. */
 public final class TrophyScreen extends JournalScreen {
-    private final UUID owner;
     private final String id;
     private final MasteryScreen parent;
     private final TrophyVisuals visuals = new TrophyVisuals();
@@ -40,18 +39,25 @@ public final class TrophyScreen extends JournalScreen {
     private TrophyTabButton guide;
     private String draft = "", saved = "";
     private boolean notesLoaded;
-    private int x, y, levelCount, selectedLevel, hoveredLevel;
+    private int x, y, selectedLevel, hoveredLevel;
+    private List<Integer> ranks = List.of();
     private long revision = -1, editedAt, interactedAt = -1;
     private Component awardDate = Component.empty();
+    private Component title = Component.empty();
+    private Component action = Component.empty();
+    private List<List<GuideAttribute>> rankBonuses = List.of();
+    private MasteryProfile profile;
+    private static final ResourceLocation MINING_ICON = ResourceLocation.parse("fieldguide:textures/gui/icons/ore.png");
 
-    public TrophyScreen(UUID owner, String id, MasteryScreen parent) {
+    public TrophyScreen(String id, MasteryScreen parent) {
         super(Component.translatable("mastery.collection"));
-        this.owner = owner; this.id = id; this.parent = parent;
+        this.id = id; this.parent = parent;
     }
     public MasteryScreen collection() { return parent; }
     @Override protected void init() {
         prepareJournal(); x = (width - 300) / 2; y = (height - 200) / 2;
-        view = MasteryClient.entry(owner, id);
+        view = MasteryClient.entry(id);
+        profile = MasteryClient.profile(id);
         initCategoryTabs(x, y, parent.category(), category -> {
             parent.selectCategory(category); minecraft.setScreen(parent);
         });
@@ -65,7 +71,7 @@ public final class TrophyScreen extends JournalScreen {
                 String text = com.evandev.fieldguide.client.progress.ProgressManager.getInstance().getCustomDescription(nativeEntry);
                 saved = draft = text == null ? "" : text; notesLoaded = true;
             }
-            notes = addRenderableWidget(new BookTextAreaWidget(font, x + 157, y + 54, 118, 90, 10, 9,
+            notes = addRenderableWidget(new BookTextAreaWidget(font, x + 157, y + 54, 118, 76, 8, 9,
                     MasteryUi.textColor(), true, 1024, draft, text -> { draft = text; editedAt = Util.getMillis(); }));
             notes.setMessage(Component.translatable("mastery.notes"));
             notes.setEditable(!ServerConfig.get().disableEditingDescriptions && (nativeEntry != null || notesLoaded));
@@ -80,26 +86,43 @@ public final class TrophyScreen extends JournalScreen {
         share.setTooltip(Tooltip.create(Component.translatable("mastery.share")));
         guide = addRenderableWidget(new TrophyTabButton(x + 287, y + 65, Constants.DEFAULT_ICON,
                 Component.translatable("mastery.guide"), this::openGuide));
-        levelCount = levels();
-        if (selectedLevel == 0) selectedLevel = Math.max(1, view.milestone() == null ? view.tier() : view.milestone().tier());
-        selectedLevel = Math.clamp(selectedLevel, 1, levelCount);
+        ranks = availableRanks();
+        if (!ranks.contains(selectedLevel)) selectedLevel = displayedRank();
         addRenderableWidget(new PaginatedGridWidget<>(x + 153, y + 150, 130, 20, 5, 20, 0,
-                IntStream.rangeClosed(1, levelCount).boxed().toList(), this::renderLevel, rank -> selectedLevel = rank));
+                ranks, this::renderLevel, rank -> selectedLevel = rank));
         refresh();
     }
-    private int levels() {
-        return Math.max(view.milestone() == null ? view.tier() : view.milestone().tier(),
-                MasteryClient.rules() == null ? 1 : MasteryClient.rules().levels());
+    private List<Integer> availableRanks() {
+        if (profile != null) return IntStream.rangeClosed(1, profile.levels()).boxed().toList();
+        var milestone = view.milestone();
+        if (milestone == null) return List.of(1);
+        List<Integer> available = new ArrayList<>();
+        for (int rank = 1; rank <= MasteryClient.collectionLevels(); rank++) {
+            if (levelEntry(rank) != null) available.add(rank);
+        }
+        if (milestone.tier() > MasteryClient.collectionLevels()) available.add(milestone.tier());
+        return List.copyOf(available);
+    }
+    private int displayedRank() {
+        return view.milestone() == null ? Math.max(1, view.tier()) : view.milestone().tier();
     }
     private void refresh() {
-        revision = MasteryClient.revision(); var previousView = view; view = MasteryClient.entry(owner, id);
-        if (view == null || share == null) return;
-        if (previousView.discovered() != view.discovered() || levelCount != levels()) { rebuildWidgets(); return; }
-        if (previousView.tier() != view.tier()) selectedLevel = Math.max(1, view.milestone() == null ? view.tier() : view.milestone().tier());
+        revision = MasteryClient.revision(); var previousView = view; view = MasteryClient.entry(id);
+        profile = MasteryClient.profile(id);
+        if (view == null) {
+            onClose();
+            return;
+        }
+        if (share == null) return;
+        if (previousView.discovered() != view.discovered() || !ranks.equals(availableRanks())) { rebuildWidgets(); return; }
+        if (previousView.tier() != view.tier()) selectedLevel = displayedRank();
         share.visible = view.tier() > 0;
         guide.visible = nativeEntry != null && view.discovered();
         preview.active = view.discovered();
         awardDate = formatAwardDate();
+        title = nativeEntry != null && view.discovered() ? ClientFieldGuideManager.getEntryName(nativeEntry) : view.displayName();
+        action = view.milestone() == null ? MasteryUi.action(view) : view.collectionRequirement();
+        rankBonuses = profile == null ? List.of() : ranks.stream().map(this::bonuses).toList();
         updateCategoryTabs(parent.category());
     }
     void acceptMedalNotes(String entry, String text) {
@@ -113,7 +136,10 @@ public final class TrophyScreen extends JournalScreen {
         else if (view.milestone() != null && notesLoaded) MasteryClient.saveMedalNotes(id, draft);
         saved = draft;
     }
-    @Override public void tick() { if (Util.getMillis() - editedAt >= 500) saveNotes(); }
+    @Override public void tick() {
+        if (revision != MasteryClient.revision()) refresh();
+        if (Util.getMillis() - editedAt >= 500) saveNotes();
+    }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void onClose() { minecraft.setScreen(parent); }
     @Override public void removed() { saveNotes(); visuals.clear(); }
@@ -129,7 +155,7 @@ public final class TrophyScreen extends JournalScreen {
         visuals.interact(view); interactedAt = Util.getMillis();
     }
     private void openGuide() {
-        if (nativeEntry == null || !ClientFieldGuideManager.isUnlocked(nativeEntry)) return;
+        if (nativeEntry == null || !FieldGuideClient.canOpenGuide() || !ClientFieldGuideManager.isUnlocked(nativeEntry)) return;
         var category = ClientFieldGuideManager.getInstance().getCategoryForEntry(nativeEntry);
         if (category != null) minecraft.setScreen(new FieldGuideEntryScreen(new FieldGuideCategoryScreen(category), nativeEntry));
     }
@@ -151,7 +177,6 @@ public final class TrophyScreen extends JournalScreen {
         return Component.translatable("fieldguide.date.in_game", view.lastTrophyGameTime() / 24000 + 1, Component.translatable(period));
     }
     @Override protected void renderJournal(GuiGraphics g, int mx, int my, float dt) {
-        if (revision != MasteryClient.revision()) refresh();
         renderPages(g);
         hoveredLevel = 0;
         boolean showDate = view != null && view.tier() > 0 && ClientConfig.get().showUnlockDate;
@@ -164,8 +189,7 @@ public final class TrophyScreen extends JournalScreen {
                 g.pose().translate(x + 83, y + 73, 0); g.pose().scale(bounce, bounce, 1); g.pose().translate(-x - 83, -y - 73, 0);
                 visuals.full(g, view, x + 83, y + 73, 78, true);
             } finally { g.pose().popPose(); }
-            Component name = nativeEntry != null && view.discovered() ? ClientFieldGuideManager.getEntryName(nativeEntry) : view.displayName();
-            MasteryUi.text(g, name, x + 157, y + 27, showDate ? 109 : 122, MasteryUi.titleColor());
+            MasteryUi.text(g, title, x + 157, y + 27, showDate ? 109 : 122, MasteryUi.titleColor());
             if (view.discovered()) MasteryUi.text(g, Component.translatable("mastery.notes"), x + 157, y + 45, 122, MasteryUi.mutedColor());
             if (showDate) {
                 g.blit(Constants.QUILL_ICON, x + 270, y + 24, 0, 0, 11, 11, 11, 11);
@@ -178,9 +202,15 @@ public final class TrophyScreen extends JournalScreen {
             }
         }
         super.renderJournal(g, mx, my, dt);
-        if (view != null && view.discovered()) renderLevelDetails(g, hoveredLevel > 0 ? hoveredLevel : selectedLevel);
+        if (view != null && view.discovered()) {
+            renderLevelDetails(g, hoveredLevel > 0 ? hoveredLevel : selectedLevel);
+            MasteryUi.text(g, action, x + 157, y + 135, 122, MasteryUi.textColor());
+            if (mx >= x + 157 && mx < x + 279 && my >= y + 134 && my < y + 145) {
+                setTooltipForNextRenderPass(action);
+            }
+        }
         if (showDate && mx >= x + 270 && mx < x + 281 && my >= y + 24 && my < y + 35)
-            g.renderTooltip(font, awardDate, mx, my);
+            setTooltipForNextRenderPass(awardDate);
     }
     private void renderPages(GuiGraphics g) {
         g.blit(Constants.BOOK_TEXTURE, x, y, 0, 0, 300, 200, 300, 200);
@@ -192,7 +222,7 @@ public final class TrophyScreen extends JournalScreen {
     }
     private EntryView levelEntry(int rank) {
         var medal = view.milestone();
-        return medal == null ? view : MasteryClient.entry(owner, new CollectionMilestones.Milestone(medal.category(), rank, medal.count()).id());
+        return medal == null ? view : MasteryClient.entry(new CollectionMilestones.Milestone(medal.category(), rank, medal.count()).id());
     }
     private boolean unlocked(int rank) {
         var entry = levelEntry(rank);
@@ -204,31 +234,31 @@ public final class TrophyScreen extends JournalScreen {
         int detailsY = y + 124;
         MasteryUi.text(g, Component.translatable(unlocked ? "mastery.rank" : "mastery.level.preview", TrophyTier.label(rank)),
                 x + 24, detailsY, 118, MasteryUi.titleColor());
-        var rules = MasteryClient.rules();
-        long required;
-        int bonusRows = 1;
-        if (view.milestone() != null) {
-            required = view.milestone().count();
-            MasteryUi.text(g, Component.translatable("mastery.bonus.short.none"), x + 24, detailsY + 12, 118, MasteryUi.mutedColor());
-        } else {
-            required = view.boss() ? BossRules.required(rank) : rank == 1 ? view.required()
-                    : rules == null ? view.required() : rules.required(rank);
-            double attack = rules == null ? 0 : rules.bonus(rank, view.plant(), false);
-            double defence = rules == null ? 0 : rules.bonus(rank, view.plant(), true);
-            double harvest = rules == null || !view.plant() ? 0 : rules.harvestBonus(rank);
-            var bonuses = new ArrayList<GuideAttribute>();
-            if (attack > 0) bonuses.add(attribute(Constants.HOSTILE_ICON, "mastery.bonus.short.attack", attack));
-            if (defence > 0) bonuses.add(attribute(Constants.ARMOR_ICON, "mastery.bonus.short.defence", defence));
-            if (harvest > 0) bonuses.add(attribute(ResourceLocation.parse("fieldguide:textures/gui/icons/azalea.png"), "mastery.bonus.attribute.harvest", harvest));
-            bonusRows = Math.max(1, bonuses.size());
-            if (bonuses.isEmpty()) MasteryUi.text(g, Component.translatable("mastery.bonus.short.none"), x + 24, detailsY + 12, 118, MasteryUi.mutedColor());
-            for (int i = 0; i < bonuses.size(); i++)
-                EntryAttributesRenderer.renderAttributes(g, font, List.of(bonuses.get(i)), detailsY + 8 + i * 14, x + 20, 0, 0, null);
+        long required = profile == null ? view.required() : profile.required(rank);
+        var bonuses = profile == null ? List.<GuideAttribute>of() : rankBonuses.get(rank - 1);
+        int bonusRows = Math.max(1, bonuses.size());
+        if (bonuses.isEmpty()) MasteryUi.text(g, Component.translatable("mastery.bonus.short.none"), x + 24, detailsY + 12, 118, MasteryUi.mutedColor());
+        for (int i = 0; i < bonuses.size(); i++) {
+            EntryAttributesRenderer.renderAttributes(g, font, bonuses.subList(i, i + 1), detailsY + 8 + i * 14, x + 20, 0, 0, null);
         }
         long count = entry == null ? view.actions() : entry.actions();
         int countY = detailsY + 10 + bonusRows * 14;
         MasteryUi.text(g, Component.translatable("mastery.progress.exact", count, required), x + 24, countY, 118, MasteryUi.textColor());
-        MasteryUi.progress(g, x + 41, countY + 11, 83, unlocked ? 1 : count / (double) Math.max(1, required));
+        if (MasteryClientConfig.INDICATORS.get()) {
+            MasteryUi.progress(g, x + 41, countY + 11, 83, unlocked ? 1 : count / (double) Math.max(1, required));
+        }
+    }
+
+    private List<GuideAttribute> bonuses(int rank) {
+        if (profile == null) return List.of();
+        List<GuideAttribute> bonuses = new ArrayList<>(2);
+        double attack = profile.bonus(profile.attack(), rank);
+        double defence = profile.bonus(profile.defence(), rank);
+        double mining = profile.bonus(profile.mining(), rank);
+        if (attack > 0) bonuses.add(attribute(Constants.HOSTILE_ICON, "mastery.bonus.short.attack", attack));
+        if (defence > 0) bonuses.add(attribute(Constants.ARMOR_ICON, "mastery.bonus.short.defence", defence));
+        if (mining > 0) bonuses.add(attribute(MINING_ICON, "mastery.bonus.attribute.harvest", mining));
+        return List.copyOf(bonuses);
     }
     private GuideAttribute attribute(ResourceLocation icon, String key, double value) {
         String text = Component.translatable(key, MasteryUi.percent(value)).getString();
@@ -243,12 +273,5 @@ public final class TrophyScreen extends JournalScreen {
         String label = TrophyTier.label(rank);
         g.drawString(font, label, lx + 10 - font.width(label) / 2, ly + 4,
                 unlocked ? MasteryUi.titleColor() : MasteryUi.mutedColor(), false);
-        if (!unlocked) {
-            int color = MasteryUi.mutedColor();
-            g.fill(lx + 13, ly + 14, lx + 18, ly + 18, color);
-            g.fill(lx + 14, ly + 12, lx + 17, ly + 13, color);
-            g.fill(lx + 14, ly + 13, lx + 15, ly + 14, color);
-            g.fill(lx + 16, ly + 13, lx + 17, ly + 14, color);
-        }
     }
 }

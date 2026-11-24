@@ -1,13 +1,13 @@
 # Field Guide: Mastery
 
-Исследуй мир через **Field Guide**, углубляй знания о существах и растениях и собирай виртуальные трофеи. Мастерство растёт от подходящих взаимодействий, а небольшие бонусы применяются автоматически.
+Открой запись в **Field Guide** и набирай мастерство на практике. Побеждай существ, добывай блоки и собирай зрелый урожай. Уровни открываются автоматически и дают небольшие пассивные бонусы при взаимодействии с изученными объектами.
 
-Открой Field Guide и выбери закладку Mastery или нажми **M**, чтобы перейти к коллекции. Исследования и новые уровни открываются автоматически после нужного количества действий. Древо достижений содержит короткую сводку; подробный прогресс доступен в коллекции с поиском и категориями. Для открытия справочника предметом можно включить встроенную книгу Field Guide в его настройках.
+Коллекция открывается клавишей **M** или закладкой в справочнике. В ней видны условия, уровни и бонусы каждой записи. Предмет справочника можно включить в настройках самого Field Guide через `enableFieldGuideItem`.
 
-Установи дополнение и Field Guide на клиент и сервер. Трофеи хранятся в коллекции; предметы и слоты экипировки не нужны.
+Установи Field Guide и Mastery на клиент и сервер. Настройки сервера задают требования, бонусы и исключения по категориям, тегам и конкретным записям. Клиентские настройки управляют уведомлениями, подсказками, индикаторами и анимацией.
 
-[Руководство на русском](docs/ru_ru/guide.md) · [English guide](docs/en_us/guide.md) · [История изменений](changelogs/README.md) · [Сборка и проверки](CONTRIBUTING.md)
+Read the English guide for progression, default bonuses and modpack configuration. Install Field Guide and Mastery on both sides.
 
-Для сообщения о проблеме приложи журнал игры и описание действий, после которых она возникла.
+[Руководство на русском](docs/ru_ru/guide.md) · [English guide](docs/en_us/guide.md) · [История изменений](changelogs/README.md) · [Разработка и сборка](CONTRIBUTING.md) · [Отчёт о проверках](docs/refactoring-report.md)
 
-Explore with **Field Guide**, deepen your knowledge through practice, and collect virtual research trophies. Press **M** or use the Mastery bookmark for your searchable collection. Field Guide's own optional book item can be enabled in its configuration. Research and mastery levels unlock automatically through practice. The advancement tree shows a compact overview; browse detailed progress by category in the collection. Install the addon and Field Guide on both client and server.
+При сообщении о проблеме приложи журнал игры, версии обоих модов и шаги воспроизведения.
