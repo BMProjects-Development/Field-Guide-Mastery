@@ -1,0 +1,109 @@
+plugins { id 'net.fabricmc.fabric-loom-remap' version '1.18.2' }
+
+repositories {
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+    mavenCentral()
+}
+loom {
+    runs {
+        client {
+            runDir 'build/client'
+            if (providers.gradleProperty('masteryClientTests').isPresent()) {
+                runDir 'build/client-tests'
+                programArgs '--width', '1280', '--height', '800', '--username', 'MasteryTest'
+            }
+        }
+        server { runDir 'build/server'; programArg 'nogui' }
+    }
+}
+// Loom dev runs do not load jar-in-jar libraries. Production gets these from the parent mods.
+configurations { bundledGuide }
+def extractGuide = tasks.register('extractGuide', Sync) {
+    from({ zipTree(configurations.bundledGuide.singleFile) }) {
+        include 'META-INF/jars/mixinconstraints-*.jar'
+        eachFile { path = name }
+    }
+    into layout.buildDirectory.dir('guide-libs')
+}
+dependencies {
+    bundledGuide "maven.modrinth:field-guide:${field_guide_fabric}"
+    runtimeOnly files(fileTree(layout.buildDirectory.dir('guide-libs')) { include '*.jar' }).builtBy(extractGuide)
+    runtimeOnly 'com.electronwill.night-config:toml:3.8.0'
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api}"
+    modImplementation "maven.modrinth:field-guide:${field_guide_fabric}"
+    modImplementation "maven.modrinth:forge-config-api-port:N5qzq0XV"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test {
+    useJUnitPlatform()
+    workingDir rootProject.file('common')
+}
+processResources {
+    inputs.property 'version', version
+    filesMatching('fabric.mod.json') { expand(version: project.version) }
+}
+remapJar { archiveFileName = "field-guide-mastery-${mod_version}-fabric.jar" }
+
+if (providers.gradleProperty('masteryGameTests').isPresent()) {
+    if (providers.gradleProperty('rns').isPresent()) {
+        def addon = rootProject.file(project.property('rns') + '-fabric-0.13.11.jar')
+        dependencies {
+            modRuntimeOnly files(addon)
+            modRuntimeOnly files(zipTree(addon).matching { include 'META-INF/jars/*.jar' }.files)
+        }
+    }
+    sourceSets.main.java.srcDir 'src/integrationTest/java'
+    processResources {
+        filesMatching('fabric.mod.json') {
+            filter { line -> line.replace('"entrypoints": {', '"entrypoints": { "fabric-gametest": ["org.bmp.fieldguidemastery.gametest.FabricTests"],') }
+        }
+    }
+    loom.runs.server {
+        runDir 'build/integration-world'
+        vmArg '-Dfabric-api.gametest'
+    }
+    tasks.named('jar') { enabled = false }
+    tasks.named('runServer') { dependsOn extractGuide }
+}
+
+tasks.withType(JavaExec).configureEach { dependsOn extractGuide }
+
+// Use intermediary mappings and original, nested addon jars for real client compatibility checks.
+sourceSets {
+    probe {
+        java.srcDir rootProject.file('common/src/clientTest/java')
+        compileClasspath += main.output + main.compileClasspath
+    }
+}
+configurations { productionMods { transitive = false } }
+dependencies {
+    productionMods "net.fabricmc.fabric-api:fabric-api:${fabric_api}"
+    productionMods "maven.modrinth:field-guide:${field_guide_fabric}"
+    productionMods "maven.modrinth:forge-config-api-port:N5qzq0XV"
+    if (providers.gradleProperty('rns').isPresent()) {
+        productionMods files(rootProject.file(project.property('rns') + '-fabric-0.13.11.jar'))
+    }
+}
+def probeJar = tasks.register('probeJar', Jar) {
+    from sourceSets.probe.output
+    archiveClassifier = 'probe-dev'
+    destinationDirectory = layout.buildDirectory.dir('qa')
+}
+def probeRemap = tasks.register('probeRemap', net.fabricmc.loom.task.RemapJarTask) {
+    classpath.from(sourceSets.probe.compileClasspath)
+    inputFile = probeJar.flatMap { it.archiveFile }
+    archiveClassifier = 'probe'
+    destinationDirectory = layout.buildDirectory.dir('qa')
+    addNestedDependencies = false
+}
+tasks.register('productionSmoke', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.setFrom(configurations.productionMods, tasks.named('remapJar'), probeRemap)
+    runDir = layout.buildDirectory.dir('client-tests')
+    if (providers.gradleProperty('quietTest').isPresent()) jvmArgs.add('-Dmastery.quiet=true')
+    programArgs.addAll('--username', 'MasteryTest', '--width', '960', '--height', '720')
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+}

@@ -33,7 +33,7 @@ export function validateRef(version, ref) {
   }
 }
 
-function metadata() {
+export function metadata() {
   const properties = Object.fromEntries(readFileSync('gradle.properties', 'utf8').split(/\r?\n/)
     .filter(line => /^\w+=/.test(line)).map(line => {
       const index = line.indexOf('=');
@@ -45,11 +45,11 @@ function metadata() {
   validateRef(version, process.env.GITHUB_REF);
   const notes = readFileSync(`changelogs/${version}.md`, 'utf8');
   assert(notes.trim(), `Release notes for ${version} must not be empty`);
-  const base = `${properties.mod_id}-${version}`;
+  const base = `field-guide-mastery-${version}`;
   return {
     version, prerelease, notes, tag: `v${version}`,
     title: `${properties.mod_name} ${version}`,
-    files: [`${base}.jar`, `${base}-sources.jar`, `${base}.zip`],
+    files: [`${base}-fabric.jar`, `${base}-neoforge.jar`],
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
   };
 }
@@ -61,7 +61,7 @@ function digest(bytes) {
 function stage(meta) {
   mkdirSync('build/release', { recursive: true });
   for (const name of meta.files) {
-    const directory = name.endsWith('.zip') ? 'distributions' : 'libs';
+    const directory = 'distributions';
     copyFileSync(`build/${directory}/${name}`, `build/release/${name}`);
   }
   const checksums = meta.files.map(name => `${digest(readFileSync(`build/release/${name}`))}  ${name}\n`).join('');
@@ -135,6 +135,14 @@ export async function publish(api, meta, event, env = process.env) {
   await assertFresh(api, meta, event, env);
   const releases = await api.releases();
   const existing = releases.find(release => release.tag_name === meta.tag);
+  if (existing && !existing.draft && existing.body?.includes('<!-- curseforge:')) {
+    for (const [name, bytes] of files) {
+      assert(existing.assets.some(asset => asset.name === name && asset.digest === 'sha256:' + digest(bytes)),
+        'This version already has CurseForge uploads. Bump mod_version before changing the files.');
+    }
+    console.log('Existing GitHub release verified');
+    return;
+  }
   assert(!existing?.immutable, 'This release is immutable; bump mod_version instead');
   const latest = shouldBeLatest(meta.version, releases);
   const payload = {

@@ -2,6 +2,9 @@ name: Gradle build
 
 on:
   workflow_call:
+    secrets:
+      CURSEFORGE_TOKEN:
+        required: false
     inputs:
       publish:
         description: Publish the tested package directly from this runner
@@ -24,7 +27,9 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: |
+            21
+            25
       - uses: gradle/actions/setup-gradle@7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69 # v6
         with:
           cache-provider: basic
@@ -32,15 +37,29 @@ jobs:
         run: |
           node --test .github/scripts/release.test.mjs
           node .github/scripts/release.mjs validate
+      - name: Run both dedicated game test servers
+        run: |
+          bash ./gradlew --no-daemon --stacktrace :neoforge:runGameTestServer :fabric:runServer -PmasteryGameTests
       - name: Build, run unit tests and package
-        run: bash ./gradlew --no-daemon --stacktrace clean build releaseBundle
+        run: bash ./gradlew --no-daemon --stacktrace clean build releaseBundle verifyArtifacts
       - name: Stage current version
         run: node .github/scripts/release.mjs stage
+      - name: Check publishing credentials
+        if: inputs.publish
+        run: test -n "$CURSEFORGE_TOKEN"
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
       - name: Publish tested version
         if: inputs.publish
         run: node .github/scripts/release.mjs publish
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Upload verified release files to CurseForge
+        if: inputs.publish
+        run: node .github/scripts/curseforge.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
       # These uploads are optional; an exhausted Actions quota must not fail CI.
       - name: Upload CI deliverables (optional)
         if: ${{ !inputs.publish }}
@@ -59,7 +78,7 @@ jobs:
         with:
           name: test-reports-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            build/reports/tests/
-            build/test-results/
+            */build/reports/tests/
+            */build/test-results/
           if-no-files-found: ignore
           retention-days: 1

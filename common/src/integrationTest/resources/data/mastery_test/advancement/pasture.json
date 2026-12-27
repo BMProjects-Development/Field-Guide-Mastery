@@ -1,0 +1,8 @@
+{
+  "criteria": {
+    "half": {
+      "trigger": "fieldguidemastery:stage",
+      "conditions": {"scope": "category/mastery_test:pasture", "percent": 50}
+    }
+  }
+}

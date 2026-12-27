@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "mastery_probe",
+  "version": "1.0.0",
+  "environment": "client",
+  "mixins": ["mastery_probe.mixins.json"],
+  "depends": {"fieldguidemastery": "*"}
+}

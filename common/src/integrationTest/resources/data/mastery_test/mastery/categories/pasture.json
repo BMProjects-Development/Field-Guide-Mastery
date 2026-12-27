@@ -1,0 +1,5 @@
+{
+  "translation": "mastery_test.pasture",
+  "entries": ["entity:minecraft/cow", "entity:minecraft/sheep", "entity:minecraft/cow"],
+  "thresholds": [50, 100]
+}

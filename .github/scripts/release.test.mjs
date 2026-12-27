@@ -9,7 +9,7 @@ const root = process.cwd();
 const meta = {
   version: '1.2.3', tag: 'v1.2.3', title: 'Test 1.2.3', notes: 'Version notes',
   commit: 'tested-commit', prerelease: false,
-  files: ['mod-1.2.3.jar', 'mod-1.2.3-sources.jar', 'mod-1.2.3.zip'],
+  files: ['mod-1.2.3-fabric.jar', 'mod-1.2.3-neoforge.jar'],
 };
 const event = { repository: { default_branch: 'main' } };
 const env = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main' };
@@ -108,7 +108,7 @@ test('fresh default branch uploads every file to a draft before moving its versi
   assert.equal(api.calls[0].body.draft, true);
   assert(api.calls.some(call => call.method === 'DELETE' && call.path === '/releases/assets/7'));
   const uploads = api.calls.filter(call => call.path.startsWith('https://uploads.example/'));
-  assert.equal(uploads.length, 4);
+  assert.equal(uploads.length, 3);
   const tagIndex = api.calls.findIndex(call => call.method === 'PATCH' && call.path === '/git/refs/tags/v1.2.3');
   assert(tagIndex > api.calls.lastIndexOf(uploads.at(-1)));
   assert.deepEqual(api.calls[tagIndex].body, { sha: meta.commit, force: true });
@@ -162,4 +162,28 @@ test('annotated tags resolve to the tested commit', async () => {
     ? { object: { type: 'tag', sha: 'annotation' } }
     : { object: { type: 'commit', sha: meta.commit } };
   assert.equal(await api.refCommit('tags/v1.2.3'), meta.commit);
+});
+
+import { description, uploadOnce } from './curseforge.mjs';
+
+test('CurseForge attaches the correct loader and dependencies', () => {
+  for (const loader of ['Fabric', 'NeoForge']) {
+    const data = description(meta, loader);
+    assert.deepEqual(data.gameVersionNames, ['1.21.1', loader]);
+    assert.equal(data.releaseType, 'release');
+    const required = data.relations.projects.filter(p => p.type === 'requiredDependency').map(p => p.slug);
+    assert.deepEqual(required, loader === 'Fabric' ? ['field-guide', 'fabric-api', 'forge-config-api-port'] : ['field-guide']);
+  }
+});
+
+test('completed and interrupted requests are never posted twice', async () => {
+  let body = 'notes', calls = 0;
+  const persist = async value => { body = value; };
+  const submit = async () => { calls++; return 12345; };
+  assert.equal(await uploadOnce({ body }, 'fabric.jar', 'abc', persist, submit), 12345);
+  assert.equal(await uploadOnce({ body }, 'fabric.jar', 'abc', persist, submit), 12345);
+  await assert.rejects(uploadOnce({ body }, 'neo.jar', 'xyz', persist, async () => { throw Error('timeout'); }));
+  await assert.rejects(uploadOnce({ body }, 'neo.jar', 'xyz', persist, submit), /Pending/);
+  await assert.rejects(uploadOnce({ body }, 'fabric.jar', 'changed', persist, submit), /changed/);
+  assert.equal(calls, 1);
 });

@@ -1,0 +1,123 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.152'
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    mavenLocal()
+    maven { url = 'https://api.modrinth.com/maven' }
+    mavenCentral()
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.withSourcesJar()
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    runs {
+        client {
+            client()
+            if (providers.gradleProperty('masteryClientTests').isPresent()) {
+                gameDirectory = project.file('build/client-tests')
+                if (providers.gradleProperty('upgradeTest').isPresent()) systemProperty 'mastery.upgrade', 'true'
+                if (providers.gradleProperty('quietTest').isPresent()) systemProperty 'mastery.quiet', 'true'
+                programArguments.addAll '--width', '960', '--height', '720', '--username', 'MasteryTest'
+            }
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = project.file('build/integration-world')
+        }
+        configureEach {
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+dependencies {
+    implementation "maven.modrinth:field-guide:${field_guide_artifact}"
+    if (providers.gradleProperty('rns').isPresent()) runtimeOnly files(rootProject.file(project.property('rns') + '-neoforge-0.13.11.jar'))
+    if (providers.gradleProperty('kubeTest').isPresent()) {
+        runtimeOnly 'maven.modrinth:kubejs:GDXCpKlp'
+        runtimeOnly 'maven.modrinth:rhino:SqkDvOLG'
+    }
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(Test).configureEach { useJUnitPlatform(); workingDir rootProject.file('common') }
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
+
+if (providers.gradleProperty('masteryGameTests').isPresent()) {
+    sourceSets.main.java.srcDir 'src/integrationTest/java'
+    sourceSets.main.resources.srcDir 'src/integrationTest/resources'
+}
+
+tasks.withType(Jar).configureEach {
+    exclude 'org/bmp/fieldguidemastery/gametest/**'
+    exclude 'data/fieldguidemastery/structure/empty.nbt'
+    exclude 'data/mastery_test/**'
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var properties = [minecraft_version_range: minecraft_version_range,
+                      neo_version_range      : neo_version_range,
+                      loader_version_range   : loader_version_range,
+                      field_guide_range      : field_guide_range,
+                      mod_id                 : mod_id,
+                      mod_name               : mod_name,
+                      mod_license            : mod_license,
+                      mod_version            : mod_version,
+                      mod_authors            : mod_authors,
+                      mod_description        : mod_description]
+    inputs.properties properties
+    expand properties
+    from 'src/main/templates'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
+}
+
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven { url = layout.projectDirectory.dir('repo').asFile.toURI() }
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+jar { archiveFileName = "field-guide-mastery-${mod_version}-neoforge.jar" }

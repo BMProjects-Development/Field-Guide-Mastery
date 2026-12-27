@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "fieldguidemastery",
+  "name": "Field Guide: Mastery",
+  "version": "${version}",
+  "authors": ["BMProjects"],
+  "license": "All Rights Reserved",
+  "description": "Track discoveries, master species and blocks and earn targeted bonuses.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["org.bmp.fieldguidemastery.FieldGuideMastery"],
+    "client": ["org.bmp.fieldguidemastery.client.MasteryClientSetup"]
+  },
+  "mixins": [
+    "fieldguidemastery.mixins.json",
+    "fieldguidemastery.fabric.mixins.json",
+    { "config": "fieldguidemastery.client.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "java": ">=21", "minecraft": "1.21.1", "fabricloader": ">=0.19.5",
+    "fabric-api": "*", "forgeconfigapiport": ">=21.1.6", "fieldguide": ">=1.21.4"
+  }
+}

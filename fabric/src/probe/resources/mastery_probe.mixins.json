@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.bmp.fieldguidemastery.mixin.client",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ClientProbe"],
+  "injectors": {"defaultRequire": 1}
+}
