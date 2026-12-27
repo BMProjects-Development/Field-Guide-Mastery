@@ -4,11 +4,17 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { GitHub, assertFresh, metadata } from './release.mjs';
 
+// CurseForge reuses version names across game version types. Verify the Java Edition IDs.
+const versionIds = new Map([
+  ['1.21.1', 11779], ['Fabric', 7499], ['NeoForge', 10150], ['Client', 9638], ['Server', 9639],
+]);
+
 export function description(meta, loader, versions) {
-  const gameVersions = ['1.21.1', loader].map(name => {
-    const matches = versions.filter(v => v.name === name);
-    assert(matches.length === 1 && Number.isSafeInteger(matches[0].id), 'Cannot resolve CurseForge version ' + name);
-    return matches[0].id;
+  const gameVersions = ['1.21.1', loader, 'Client', 'Server'].map(name => {
+    const id = versionIds.get(name);
+    const matches = versions.filter(v => v.name === name).map(v => Number(v.id));
+    assert(matches.includes(id), 'Cannot resolve CurseForge version ' + name + ' among IDs ' + matches.join(', '));
+    return id;
   });
   const required = ['field-guide'];
   if (loader === 'Fabric') required.push('fabric-api', 'forge-config-api-port');

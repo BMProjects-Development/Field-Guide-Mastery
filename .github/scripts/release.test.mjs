@@ -167,16 +167,19 @@ test('annotated tags resolve to the tested commit', async () => {
 import { description, RejectedUpload, uploadOnce } from './curseforge.mjs';
 
 test('CurseForge attaches the correct loader and dependencies', () => {
-  const versions = [{ name: '1.21.1', id: 11 }, { name: 'Fabric', id: 23 }, { name: 'NeoForge', id: 24 }];
+  const versions = [
+    { name: '1.21.1', id: 11779 }, { name: 'Fabric', id: 7499 }, { name: 'NeoForge', id: 10150 },
+    { name: '1.21.1', id: 11 }, { name: 'Client', id: 9638 }, { name: 'Server', id: 9639 },
+  ];
   for (const loader of ['Fabric', 'NeoForge']) {
     const data = description(meta, loader, versions);
-    assert.deepEqual(data.gameVersions, [11, loader === 'Fabric' ? 23 : 24]);
+    assert.deepEqual(data.gameVersions, [11779, loader === 'Fabric' ? 7499 : 10150, 9638, 9639]);
     assert.equal(data.releaseType, 'release');
     const required = data.relations.projects.filter(p => p.type === 'requiredDependency').map(p => p.slug);
     assert.deepEqual(required, loader === 'Fabric' ? ['field-guide', 'fabric-api', 'forge-config-api-port'] : ['field-guide']);
   }
   assert.throws(() => description(meta, 'Fabric', versions.slice(1)), /Cannot resolve/);
-  assert.throws(() => description(meta, 'Fabric', [...versions, versions[1]]), /Cannot resolve/);
+  assert.throws(() => description(meta, 'Fabric', versions.slice(0, -1)), /Cannot resolve/);
 });
 
 test('validation failure releases only the rejected upload reservation', async () => {
