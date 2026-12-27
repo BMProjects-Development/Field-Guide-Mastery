@@ -4,14 +4,19 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { GitHub, assertFresh, metadata } from './release.mjs';
 
-export function description(meta, loader) {
+export function description(meta, loader, versions) {
+  const gameVersions = ['1.21.1', loader].map(name => {
+    const matches = versions.filter(v => v.name === name);
+    assert(matches.length === 1 && Number.isSafeInteger(matches[0].id), 'Cannot resolve CurseForge version ' + name);
+    return matches[0].id;
+  });
   const required = ['field-guide'];
   if (loader === 'Fabric') required.push('fabric-api', 'forge-config-api-port');
   const optional = ['recipes-structures-field-guide-addon'];
   if (loader === 'NeoForge') optional.push('kubejs');
   return {
     displayName: meta.title + ' (' + loader + ')',
-    gameVersionNames: ['1.21.1', loader],
+    gameVersions,
     releaseType: 'release',
     changelogType: 'markdown',
     changelog: meta.notes,
@@ -22,6 +27,8 @@ export function description(meta, loader) {
   };
 }
 
+export class RejectedUpload extends Error {}
+
 async function upload(file, bytes, payload) {
   const form = new FormData();
   form.set('metadata', JSON.stringify(payload));
@@ -31,6 +38,12 @@ async function upload(file, bytes, payload) {
     headers: { 'X-Api-Token': process.env.CURSEFORGE_TOKEN },
     signal: AbortSignal.timeout(120000),
   });
+  if (response.status === 400) {
+    const error = await response.json().catch(() => ({}));
+    const message = String(error?.errorMessage || error?.message || error?.error || 'Invalid request')
+      .replaceAll(process.env.CURSEFORGE_TOKEN, '[redacted]').replace(/[\r\n]/g, ' ').slice(0, 300);
+    throw new RejectedUpload('CurseForge HTTP 400: ' + message);
+  }
   assert(response.ok, 'CurseForge upload failed, HTTP ' + response.status);
   const { id } = await response.json();
   assert(Number.isSafeInteger(id) && id > 0, 'Missing CurseForge file ID');
@@ -50,7 +63,14 @@ export async function uploadOnce(release, file, hash, persist, submit) {
   const marker = prefix + hash + ':';
   const body = release.body + '\n\n' + marker;
   await persist(body + 'pending -->');
-  const id = await submit();
+  let id;
+  try {
+    id = await submit();
+  } catch (error) {
+    // A definitive validation rejection did not create a file. Keep ambiguous requests locked.
+    if (error instanceof RejectedUpload) await persist(release.body);
+    throw error;
+  }
   release.body = body + id + ' -->';
   await persist(release.body);
   return id;
@@ -59,20 +79,35 @@ export async function uploadOnce(release, file, hash, persist, submit) {
 async function main() {
   const meta = metadata();
   assert(process.env.GITHUB_ACTIONS === 'true' && process.env.CURSEFORGE_TOKEN && !meta.prerelease);
-  assert.equal(process.env.GITHUB_REF, 'refs/tags/' + meta.tag);
   const api = new GitHub();
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH));
   const release = await api.request('GET', '/releases/tags/' + meta.tag);
-  assert(!release.draft);
+  assert(!release.draft && !release.prerelease && release.tag_name === meta.tag);
+  const resume = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+  if (resume) {
+    assert.equal(process.env.GITHUB_REF, 'refs/heads/' + event.repository.default_branch);
+    assert.equal(event.inputs.tag, meta.tag);
+    assert.equal(await api.refCommit('heads/' + event.repository.default_branch), meta.commit);
+  } else {
+    assert.equal(process.env.GITHUB_REF, 'refs/tags/' + meta.tag);
+  }
+  const response = await fetch('https://minecraft.curseforge.com/api/game/versions', {
+    headers: { 'X-Api-Token': process.env.CURSEFORGE_TOKEN }, redirect: 'error', signal: AbortSignal.timeout(30000),
+  });
+  assert(response.ok, 'CurseForge version lookup failed, HTTP ' + response.status);
+  const versions = await response.json();
+  const payloads = new Map(['Fabric', 'NeoForge'].map(loader => [loader, description(meta, loader, versions)]));
   for (const file of meta.files) {
-    await assertFresh(api, meta, event, process.env);
+    if (resume) {
+      assert.equal(await api.refCommit('tags/' + meta.tag), process.env.RELEASE_COMMIT);
+    } else await assertFresh(api, meta, event, process.env);
     const bytes = readFileSync('build/release/' + file);
     const hash = createHash('sha256').update(bytes).digest('hex');
     assert(release.assets.some(a => a.name === file && a.digest === 'sha256:' + hash));
     const loader = file.endsWith('-fabric.jar') ? 'Fabric' : 'NeoForge';
     const id = await uploadOnce(release, file, hash,
       body => api.request('PATCH', '/releases/' + release.id, { body }),
-      () => upload(file, bytes, description(meta, loader)));
+      () => upload(file, bytes, payloads.get(loader)));
     const link = 'https://www.curseforge.com/minecraft/mc-mods/field-guide-mastery/files/' + id;
     console.log(loader + ' file ' + id);
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- [' + loader + ' file ' + id + '](' + link + ')\n');

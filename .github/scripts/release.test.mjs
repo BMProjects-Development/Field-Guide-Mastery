@@ -164,16 +164,30 @@ test('annotated tags resolve to the tested commit', async () => {
   assert.equal(await api.refCommit('tags/v1.2.3'), meta.commit);
 });
 
-import { description, uploadOnce } from './curseforge.mjs';
+import { description, RejectedUpload, uploadOnce } from './curseforge.mjs';
 
 test('CurseForge attaches the correct loader and dependencies', () => {
+  const versions = [{ name: '1.21.1', id: 11 }, { name: 'Fabric', id: 23 }, { name: 'NeoForge', id: 24 }];
   for (const loader of ['Fabric', 'NeoForge']) {
-    const data = description(meta, loader);
-    assert.deepEqual(data.gameVersionNames, ['1.21.1', loader]);
+    const data = description(meta, loader, versions);
+    assert.deepEqual(data.gameVersions, [11, loader === 'Fabric' ? 23 : 24]);
     assert.equal(data.releaseType, 'release');
     const required = data.relations.projects.filter(p => p.type === 'requiredDependency').map(p => p.slug);
     assert.deepEqual(required, loader === 'Fabric' ? ['field-guide', 'fabric-api', 'forge-config-api-port'] : ['field-guide']);
   }
+  assert.throws(() => description(meta, 'Fabric', versions.slice(1)), /Cannot resolve/);
+  assert.throws(() => description(meta, 'Fabric', [...versions, versions[1]]), /Cannot resolve/);
+});
+
+test('validation failure releases only the rejected upload reservation', async () => {
+  const previous = 'notes\n\n<!-- curseforge:fabric.jar:abc:12345 -->';
+  let body = previous;
+  const persist = async value => { body = value; };
+  await assert.rejects(uploadOnce({ body }, 'neo.jar', 'xyz', persist, async () => {
+    throw new RejectedUpload('HTTP 400');
+  }), RejectedUpload);
+  assert.equal(body, previous);
+  assert.equal(await uploadOnce({ body }, 'neo.jar', 'xyz', persist, async () => 12346), 12346);
 });
 
 test('completed and interrupted requests are never posted twice', async () => {
